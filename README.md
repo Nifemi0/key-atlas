@@ -8,6 +8,7 @@ Requirements: Node.js 22 or newer and npm. Run from the repository root:
 
 ```sh
 npm ci
+npm run build
 npm run dev --workspace @soroban-key-auditor/web
 ```
 
@@ -29,9 +30,9 @@ The illustrated findings on the landing page describe the seeded example. The co
 ## CLI, tests, and web deployment
 
 ```sh
+npm run build
 npm test
 npm run typecheck
-npm run build
 ```
 
 The static site builds into `apps/web/dist`. Build from the repository root so npm resolves the shared workspace packages. See the [CLI guide](docs/CLI.md) for the equivalent audit command, JSON output, and CI exit codes. The seeded CLI report can exit 3 because it contains incomplete evidence.

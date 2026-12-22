@@ -15,7 +15,7 @@ The [README](../../README.md) has a quickstart, the deployed Testnet contract, a
 
 ## Submission links
 
-- Source repository: add the published GitHub URL.
+- Source repository: https://github.com/Nifemi0/key-atlas
 - Hosted demo: add the verified public URL.
 - Video: add the walkthrough URL if required by the submission form.
 - Testnet contract: `CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7`.
