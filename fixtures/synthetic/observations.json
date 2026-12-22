@@ -1,0 +1,48 @@
+{
+  "fixtureType": "synthetic-compatible-events",
+  "coverage": {
+    "status": "complete",
+    "requestedStartLedger": 90,
+    "requestedEndLedgerExclusive": 111,
+    "effectiveStartLedger": 90,
+    "effectiveEndLedgerExclusive": 111,
+    "oldestAvailableLedger": 1,
+    "latestAvailableLedger": 110,
+    "gaps": []
+  },
+  "observations": [
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "AQIDBA==",
+      "eventSchema": "storage-key/v1",
+      "action": "upsert",
+      "ledger": 100,
+      "pagingToken": "100-1",
+      "transactionHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "BQYHCA==",
+      "eventSchema": "storage-key/v1",
+      "action": "upsert",
+      "ledger": 101,
+      "pagingToken": "101-1",
+      "transactionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "DQ4PEA==",
+      "eventSchema": "storage-key/v1",
+      "action": "upsert",
+      "ledger": 102,
+      "pagingToken": "102-1",
+      "transactionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ]
+}

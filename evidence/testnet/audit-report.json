@@ -1,0 +1,296 @@
+{
+  "reportSchemaVersion": "1.0",
+  "toolVersion": "0.1.0",
+  "generatedAt": "2026-12-20T16:00:02.075Z",
+  "manifestVersion": "testnet-demo-1",
+  "inventoryVersion": "testnet-demo-keeper-1",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+  "source": {
+    "rpcOrigin": "https://soroban-testnet.stellar.org",
+    "protocolVersion": "30",
+    "checkedAtLedger": 6351753
+  },
+  "coverage": {
+    "status": "complete",
+    "requestedStartLedger": 6351628,
+    "requestedEndLedgerExclusive": 6351754,
+    "effectiveStartLedger": 6351628,
+    "effectiveEndLedgerExclusive": 6351754,
+    "oldestAvailableLedger": 6230794,
+    "latestAvailableLedger": 6351753,
+    "checkpoint": "0027280575702237183-4294967295",
+    "gaps": []
+  },
+  "keyResults": [
+    {
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+      "identity": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAA1Eb3JtYW50UG9saWN5AAAA"
+      },
+      "label": "Dormant policy",
+      "declared": true,
+      "observation": "not-observed-in-covered-range",
+      "keeperMembership": "absent",
+      "livePolicy": {
+        "status": "unknown",
+        "reason": "unavailable: RPC did not return the requested entry; this does not distinguish deletion, archival, expiry, wrong durability, or a wrong key.",
+        "checkedAtLedger": 6351753
+      },
+      "findings": [
+        {
+          "code": "declared-unobserved",
+          "severity": "info",
+          "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+          "label": "Dormant policy",
+          "message": "No compatible event for this declared key was observed in the covered range; this does not prove the on-chain key is absent.",
+          "evidence": [
+            "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+            "coverage:complete"
+          ],
+          "suggestedAction": "Check instrumentation and the selected ledger range before drawing conclusions."
+        },
+        {
+          "code": "live-entry-unavailable",
+          "severity": "incomplete",
+          "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+          "label": "Dormant policy",
+          "message": "Live ledger state is unavailable or cannot be classified safely.",
+          "evidence": [
+            "unavailable: RPC did not return the requested entry; this does not distinguish deletion, archival, expiry, wrong durability, or a wrong key."
+          ],
+          "suggestedAction": "Verify the key, durability, network, entry state, and RPC response."
+        }
+      ]
+    },
+    {
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVZCWkcxcGJnQUFBQT09Il0",
+      "identity": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA=="
+      },
+      "label": "Admin",
+      "declared": true,
+      "observation": "observed",
+      "keeperMembership": "present",
+      "latestObservation": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA==",
+        "eventSchema": "storage-key/v1",
+        "action": "upsert",
+        "ledger": 6351628,
+        "pagingToken": "0027280034536378368-0000000000",
+        "transactionHash": "04399e9e0ea5f7f8abef5ad4da5f68e0b086a4d4fd29587c8aa932546521a003"
+      },
+      "livePolicy": {
+        "status": "healthy",
+        "remainingLedgers": 120834,
+        "checkedAtLedger": 6351753,
+        "liveUntilLedger": 6472587,
+        "threshold": 100
+      },
+      "findings": []
+    },
+    {
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+      "identity": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAZDb25maWcAAA=="
+      },
+      "label": "Config",
+      "declared": true,
+      "observation": "observed",
+      "keeperMembership": "absent",
+      "latestObservation": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAZDb25maWcAAA==",
+        "eventSchema": "storage-key/v1",
+        "action": "upsert",
+        "ledger": 6351628,
+        "pagingToken": "0027280034536378368-0000000001",
+        "transactionHash": "04399e9e0ea5f7f8abef5ad4da5f68e0b086a4d4fd29587c8aa932546521a003"
+      },
+      "livePolicy": {
+        "status": "healthy",
+        "remainingLedgers": 120834,
+        "checkedAtLedger": 6351753,
+        "liveUntilLedger": 6472587,
+        "threshold": 100
+      },
+      "findings": [
+        {
+          "code": "declared-critical-missing-from-keeper",
+          "severity": "error",
+          "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+          "label": "Config",
+          "message": "Declared critical key is absent from the keeper inventory.",
+          "evidence": [
+            "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0"
+          ],
+          "suggestedAction": "Review the key and add it to the versioned keeper inventory."
+        },
+        {
+          "code": "observed-missing-from-keeper",
+          "severity": "warning",
+          "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+          "label": "Config",
+          "message": "A compatible key event was observed, but the key is absent from the keeper inventory.",
+          "evidence": [
+            "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+            "ledger:6351628",
+            "tx:04399e9e0ea5f7f8abef5ad4da5f68e0b086a4d4fd29587c8aa932546521a003"
+          ],
+          "suggestedAction": "Decide whether this key needs retention coverage and update policy explicitly."
+        }
+      ]
+    },
+    {
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+      "identity": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAdCYWxhbmNlAAAAABIAAAAAAAAAAKg+j1lZH7xMWTCqPEBknMNX5KRTX/R7BsDrhuTzA0Q7"
+      },
+      "declared": false,
+      "observation": "observed",
+      "keeperMembership": "absent",
+      "latestObservation": {
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+        "durability": "persistent",
+        "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAdCYWxhbmNlAAAAABIAAAAAAAAAAKg+j1lZH7xMWTCqPEBknMNX5KRTX/R7BsDrhuTzA0Q7",
+        "eventSchema": "storage-key/v1",
+        "action": "upsert",
+        "ledger": 6351632,
+        "pagingToken": "0027280051716259840-0000000000",
+        "transactionHash": "2284c2b5aa64937c853a60e7d6a73453ac75a5c6d0158b5ab79f786aa50df3c3"
+      },
+      "livePolicy": {
+        "status": "healthy",
+        "remainingLedgers": 120838,
+        "checkedAtLedger": 6351753,
+        "liveUntilLedger": 6472591
+      },
+      "findings": [
+        {
+          "code": "observed-missing-from-keeper",
+          "severity": "warning",
+          "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+          "message": "A compatible key event was observed, but the key is absent from the keeper inventory.",
+          "evidence": [
+            "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+            "ledger:6351632",
+            "tx:2284c2b5aa64937c853a60e7d6a73453ac75a5c6d0158b5ab79f786aa50df3c3"
+          ],
+          "suggestedAction": "Decide whether this key needs retention coverage and update policy explicitly."
+        },
+        {
+          "code": "observed-undeclared",
+          "severity": "warning",
+          "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+          "message": "A compatible key event was observed for a key absent from the manifest.",
+          "evidence": [
+            "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+            "ledger:6351632",
+            "tx:2284c2b5aa64937c853a60e7d6a73453ac75a5c6d0158b5ab79f786aa50df3c3"
+          ],
+          "suggestedAction": "Declare the key or document why it is intentionally outside the manifest."
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "declared-unobserved",
+      "severity": "info",
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+      "label": "Dormant policy",
+      "message": "No compatible event for this declared key was observed in the covered range; this does not prove the on-chain key is absent.",
+      "evidence": [
+        "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+        "coverage:complete"
+      ],
+      "suggestedAction": "Check instrumentation and the selected ledger range before drawing conclusions."
+    },
+    {
+      "code": "live-entry-unavailable",
+      "severity": "incomplete",
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQTFFYjNKdFlXNTBVRzlzYVdONUFBQUEiXQ",
+      "label": "Dormant policy",
+      "message": "Live ledger state is unavailable or cannot be classified safely.",
+      "evidence": [
+        "unavailable: RPC did not return the requested entry; this does not distinguish deletion, archival, expiry, wrong durability, or a wrong key."
+      ],
+      "suggestedAction": "Verify the key, durability, network, entry state, and RPC response."
+    },
+    {
+      "code": "declared-critical-missing-from-keeper",
+      "severity": "error",
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+      "label": "Config",
+      "message": "Declared critical key is absent from the keeper inventory.",
+      "evidence": [
+        "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0"
+      ],
+      "suggestedAction": "Review the key and add it to the versioned keeper inventory."
+    },
+    {
+      "code": "observed-missing-from-keeper",
+      "severity": "warning",
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+      "label": "Config",
+      "message": "A compatible key event was observed, but the key is absent from the keeper inventory.",
+      "evidence": [
+        "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFCQUFBQUR3QUFBQVpEYjI1bWFXY0FBQT09Il0",
+        "ledger:6351628",
+        "tx:04399e9e0ea5f7f8abef5ad4da5f68e0b086a4d4fd29587c8aa932546521a003"
+      ],
+      "suggestedAction": "Decide whether this key needs retention coverage and update policy explicitly."
+    },
+    {
+      "code": "observed-missing-from-keeper",
+      "severity": "warning",
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+      "message": "A compatible key event was observed, but the key is absent from the keeper inventory.",
+      "evidence": [
+        "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+        "ledger:6351632",
+        "tx:2284c2b5aa64937c853a60e7d6a73453ac75a5c6d0158b5ab79f786aa50df3c3"
+      ],
+      "suggestedAction": "Decide whether this key needs retention coverage and update policy explicitly."
+    },
+    {
+      "code": "observed-undeclared",
+      "severity": "warning",
+      "keyRef": "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+      "message": "A compatible key event was observed for a key absent from the manifest.",
+      "evidence": [
+        "skey1_WyJzb3JvYmFuLWNvbnRyYWN0LWRhdGEta2V5IiwxLCJUZXN0IFNERiBOZXR3b3JrIDsgU2VwdGVtYmVyIDIwMTUiLCJDQ01ON0JISEpGQUREUkdRRjZPSzRJRU8zMlFLSVVaRkhWRlRQUFpKVzRINlNYVFdLTlFUWjJYNyIsInBlcnNpc3RlbnQiLCJBQUFBRUFBQUFBRUFBQUFDQUFBQUR3QUFBQWRDWVd4aGJtTmxBQUFBQUJJQUFBQUFBQUFBQUtnK2oxbFpIN3hNV1RDcVBFQmtuTU5YNUtSVFgvUjdCc0RyaHVUekEwUTciXQ",
+        "ledger:6351632",
+        "tx:2284c2b5aa64937c853a60e7d6a73453ac75a5c6d0158b5ab79f786aa50df3c3"
+      ],
+      "suggestedAction": "Declare the key or document why it is intentionally outside the manifest."
+    }
+  ],
+  "limitations": [
+    "Events are supplementary evidence from compatible instrumentation, not an exhaustive record of all storage writes.",
+    "Keeper inventory membership does not prove that a keeper ran or renewed an entry.",
+    "A missing live entry response cannot by itself distinguish deletion, archival, expiry, a wrong key, or a wrong durability."
+  ],
+  "exitDecision": {
+    "code": 3,
+    "reason": "The audit is incomplete because required evidence was unavailable."
+  }
+}

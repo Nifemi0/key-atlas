@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+target/
+.DS_Store
+.stellar-demo/
+/.chrome-*/
+/.edge-*/
+/outputs/
+/work/
+*.tsbuildinfo
+/apps/web/public/assets/*.png
+/evidence/*.png

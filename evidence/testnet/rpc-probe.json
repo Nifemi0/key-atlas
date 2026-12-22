@@ -1,0 +1,31 @@
+{
+  "evidenceType": "read-only-public-testnet-rpc-probe",
+  "capturedAt": "2026-12-20T09:17:29.216Z",
+  "rpcOrigin": "https://soroban-testnet.stellar.org",
+  "network": {
+    "friendbotUrl": "https://friendbot.stellar.org/",
+    "passphrase": "Test SDF Network ; September 2015",
+    "protocolVersion": 30
+  },
+  "health": {
+    "status": "healthy",
+    "latestLedger": 6346922,
+    "latestLedgerCloseTime": "1797758266",
+    "oldestLedger": 6225963,
+    "oldestLedgerCloseTime": "1797153467",
+    "ledgerRetentionWindow": 120960
+  },
+  "latest": {
+    "sequence": 6346922,
+    "protocolVersion": 30,
+    "closeTime": "1797758266"
+  },
+  "sparseBoundedEventQuery": {
+    "requestedStartLedger": 6346917,
+    "requestedEndLedgerExclusive": 6346923,
+    "returnedEvents": 0,
+    "cursorPresent": true,
+    "oldestLedger": 6225963,
+    "latestLedger": 6346922
+  }
+}

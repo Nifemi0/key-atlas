@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0",
+  "inventoryVersion": "keeper-1",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+  "entries": [
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "AQIDBA==",
+      "label": "Admin"
+    },
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "ERITFA==",
+      "label": "Legacy"
+    }
+  ]
+}

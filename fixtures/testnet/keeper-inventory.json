@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "inventoryVersion": "testnet-demo-keeper-1",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+  "entries": [
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+      "durability": "persistent",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA==",
+      "label": "Admin"
+    }
+  ]
+}

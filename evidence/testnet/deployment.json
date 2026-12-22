@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "deployerPublicKey": "GCUD5D2ZLEP3YTCZGCVDYQDETTBVPZFEKNP7I6YGYDVYNZHTANCDWVNO",
+  "contractId": "CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7",
+  "wasmSha256": "37990a0321eafce63f3bc70c914bbe2c04298d4dbe7053caa0b4161ed0f824e7",
+  "transactions": [
+    {
+      "purpose": "uploadWasm",
+      "hash": "d11dd7ab175ac2a9df6ff6744e14e4f4c591fb0f8e52f248655471823ce1643e",
+      "ledger": 6351622,
+      "status": "SUCCESS"
+    },
+    {
+      "purpose": "deployContract",
+      "hash": "261f1c3e62488315b3d7bada2c49b6223bcc41856c6e89cf5e880f17d54993d3",
+      "ledger": 6351624,
+      "status": "SUCCESS"
+    },
+    {
+      "purpose": "initializeAdminAndConfig",
+      "hash": "04399e9e0ea5f7f8abef5ad4da5f68e0b086a4d4fd29587c8aa932546521a003",
+      "ledger": 6351628,
+      "status": "SUCCESS"
+    },
+    {
+      "purpose": "upsertBalance",
+      "hash": "2284c2b5aa64937c853a60e7d6a73453ac75a5c6d0158b5ab79f786aa50df3c3",
+      "ledger": 6351632,
+      "status": "SUCCESS"
+    }
+  ],
+  "notes": [
+    "The deployment identity is ephemeral and its secret is not included in evidence.",
+    "Contract events are supplementary evidence and are not universal storage discovery."
+  ]
+}

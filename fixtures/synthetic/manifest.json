@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "manifestVersion": "demo-1",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+  "compatibleEventSchema": "storage-key/v1",
+  "entries": [
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "AQIDBA==",
+      "label": "Admin",
+      "criticality": "critical",
+      "requiredInKeeper": true,
+      "minRemainingLedgers": 50
+    },
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "BQYHCA==",
+      "label": "Config",
+      "criticality": "critical",
+      "requiredInKeeper": true,
+      "minRemainingLedgers": 50
+    },
+    {
+      "networkPassphrase": "Test SDF Network ; September 2015",
+      "contractId": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "durability": "persistent",
+      "keyScValXdr": "CQoLDA==",
+      "label": "Dormant policy",
+      "criticality": "important",
+      "requiredInKeeper": false
+    }
+  ]
+}

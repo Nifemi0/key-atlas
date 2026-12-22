@@ -1,0 +1,21 @@
+{
+  "name": "soroban-key-auditor",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "audit": "node apps/cli/dist/main.js",
+    "probe:testnet": "node scripts/probe-testnet.mjs",
+    "contracts:test": "cargo test --manifest-path contracts/demo/Cargo.toml",
+    "contracts:compile": "powershell -NoProfile -Command \"& 'C:\\Program Files (x86)\\Stellar CLI\\stellar.exe' contract build --manifest-path contracts/demo/Cargo.toml --locked --out-dir contracts/demo/artifacts\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
