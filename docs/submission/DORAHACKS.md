@@ -16,6 +16,8 @@ The [README](../../README.md) has a quickstart, the deployed Testnet contract, a
 ## Submission links
 
 - Source repository: https://github.com/Nifemi0/key-atlas
-- Hosted demo: add the verified public URL.
-- Video: add the walkthrough URL if required by the submission form.
+- Hosted demo: https://nifemi0.github.io/key-atlas/
+- Video: optional under the official rules.
 - Testnet contract: `CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7`.
+
+The [official DoraHacks rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules) show a deadline of December 29, 2026 at 20:00 UTC (21:00 at UTC+1). Verified December 22, 2026.

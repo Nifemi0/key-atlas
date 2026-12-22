@@ -2,6 +2,8 @@
 
 Key Atlas helps Soroban developers and keeper operators catch storage keys that fall outside their intended retention coverage. It compares a versioned expected-key manifest, a separately supplied keeper inventory, and compatible contract events within a ledger range. For known keys, it checks remaining time to live where the Stellar RPC provides live ledger evidence.
 
+[Open the hosted Testnet demo](https://nifemi0.github.io/key-atlas/)
+
 ## Try the seeded Testnet audit
 
 Requirements: Node.js 22 or newer and npm. Run from the repository root:

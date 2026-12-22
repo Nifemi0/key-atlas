@@ -14,7 +14,7 @@
 | Rust contract on testnet | Yes | Contract `CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7`; deployment transactions in `evidence/testnet/deployment.json` |
 | End-to-end live audit | Yes | Complete event-range coverage, 4 keys compared, live TTLs for existing keys, explicit unknown for unwritten key; `evidence/testnet/audit-report.json` |
 | Web application | Yes, local | React console, seeded live audit, findings filters, and JSON export |
-| Production deployment | Pending | The public Testnet contract is deployed. The static web app still needs a public URL. |
+| Production deployment | Yes | [Hosted web app](https://nifemi0.github.io/key-atlas/) returned two actionable keys with complete event coverage on December 22, 2026. |
 | External users | No | Developer demand remains a hypothesis |
 
 This table is intentionally explicit about unfinished work. Synthetic fixtures
