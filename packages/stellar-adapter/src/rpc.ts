@@ -41,6 +41,13 @@ export interface EventIngestionResult {
   coverage: EventCoverage;
 }
 
+export class EventHistoryExpiredError extends Error {
+  constructor(public readonly requestedStart: number, public readonly oldestLedger: number) {
+    super(`This RPC no longer keeps events as far back as ledger ${requestedStart.toLocaleString()}. Its oldest available ledger is ${oldestLedger.toLocaleString()}.`);
+    this.name = "EventHistoryExpiredError";
+  }
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -66,6 +73,7 @@ export async function validateNetworkAndContract(
   rpcUrl: string,
   networkPassphrase: string,
   contractId: string,
+  requiredStartLedger?: number,
 ): Promise<NetworkEvidence> {
   if (!StrKey.isValidContract(contractId)) {
     throw new Error("Contract ID has an invalid Stellar StrKey checksum");
@@ -79,6 +87,9 @@ export async function validateNetworkAndContract(
     throw new Error(
       `RPC network mismatch: expected ${JSON.stringify(networkPassphrase)}, received ${JSON.stringify(network.passphrase)}`,
     );
+  }
+  if (requiredStartLedger !== undefined && requiredStartLedger < health.oldestLedger) {
+    throw new EventHistoryExpiredError(requiredStartLedger, health.oldestLedger);
   }
   const response = await server.getLedgerEntries(new Contract(contractId).getFootprint());
   if (response.entries.length === 0) {

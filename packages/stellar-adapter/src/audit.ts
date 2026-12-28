@@ -23,6 +23,7 @@ export interface LiveAuditOptions {
   toolVersion?: string;
   generatedAt?: string;
   allowHttp?: boolean;
+  requireRetainedStart?: boolean;
   server?: RpcLike;
 }
 
@@ -46,6 +47,7 @@ export async function runLiveAudit(options: LiveAuditOptions): Promise<AuditRepo
     options.rpcUrl,
     options.manifest.networkPassphrase,
     options.manifest.contractId,
+    options.requireRetainedStart ? options.startLedger : undefined,
   );
   const endLedgerExclusive = options.endLedgerExclusive ?? network.latestLedger + 1;
   const eventResult = await ingestCompatibleEvents(

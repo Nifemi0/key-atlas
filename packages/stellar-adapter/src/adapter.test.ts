@@ -1,12 +1,14 @@
 import { Contract } from "@stellar/stellar-sdk/base";
 import { rpc } from "@stellar/stellar-sdk";
 import { ScMapEntry, ScVal } from "@stellar/stellar-sdk/xdr";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canonicalKeyRef, type KeyIdentityInput } from "@soroban-key-auditor/audit-core";
 import { decodeStorageKeyEvent } from "./events.js";
 import {
   ingestCompatibleEvents,
   readKnownLedgerEntries,
+  validateNetworkAndContract,
+  EventHistoryExpiredError,
   type RpcLike,
 } from "./rpc.js";
 import {
@@ -21,6 +23,35 @@ const networkPassphrase = "Test SDF Network ; September 2015";
 function enumValue(name: string): ScVal {
   return ScVal.scvVec([ScVal.scvSymbol(name)]);
 }
+
+describe("retention preflight", () => {
+  it("rejects an aged-out start before reading the contract or requesting events", async () => {
+    const server: RpcLike = {
+      ...unusedRpc(),
+      getHealth: async () => ({ status: "healthy", oldestLedger: 50, latestLedger: 200, ledgerRetentionWindow: 151 }),
+      getLedgerEntries: vi.fn(),
+      getEvents: vi.fn(),
+    };
+    const result = validateNetworkAndContract(server, "https://rpc.example", networkPassphrase, contractId, 49);
+    await expect(result).rejects.toBeInstanceOf(EventHistoryExpiredError);
+    await expect(result).rejects.toMatchObject({ requestedStart: 49, oldestLedger: 50 });
+    expect(server.getLedgerEntries).not.toHaveBeenCalled();
+    expect(server.getEvents).not.toHaveBeenCalled();
+  });
+
+  it("keeps an RPC failure distinct from expired event history", async () => {
+    const failure = new Error("RPC request timed out");
+    const server: RpcLike = {
+      ...unusedRpc(),
+      getHealth: async () => { throw failure; },
+      getLedgerEntries: vi.fn(),
+      getEvents: vi.fn(),
+    };
+    await expect(validateNetworkAndContract(server, "https://rpc.example", networkPassphrase, contractId, 49))
+      .rejects.toBe(failure);
+    expect(server.getLedgerEntries).not.toHaveBeenCalled();
+  });
+});
 
 function compatibleEvent(id: string, ledger: number): rpc.Api.EventResponse {
   return {

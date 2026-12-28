@@ -7,8 +7,8 @@ import {
   type KeyAuditResult,
   type ValidationIssue,
 } from "@soroban-key-auditor/audit-core";
-import { runLiveAudit } from "@soroban-key-auditor/stellar-adapter";
-import { DEMO_CONTRACT_URL, DEMO_RPC, DEMO_START_LEDGER, demoKeeperText, demoManifestText } from "./demo";
+import { EventHistoryExpiredError, runLiveAudit } from "@soroban-key-auditor/stellar-adapter";
+import { DEMO_CONTRACT_URL, DEMO_RPC, DEMO_START_LEDGER, demoKeeperText, demoManifestText, loadRecordedAudit } from "./demo";
 import { filterResults, isActionable, isHealthy, isIncomplete, summarize, type ResultFilter } from "./model";
 
 type AuditState = "ready" | "running" | "complete" | "error";
@@ -183,8 +183,9 @@ export default function App() {
   const [manifestText, setManifestText] = useState(demoManifestText);
   const [keeperText, setKeeperText] = useState(demoKeeperText);
   const [state, setState] = useState<AuditState>("ready");
-  const [error, setError] = useState("");
-  const [report, setReport] = useState<AuditReport | null>(null);
+  const [error, setError] = useState<{ message: string; historyExpired: boolean } | null>(null);
+  const [result, setResult] = useState<{ kind: "live"; report: AuditReport } | ReturnType<typeof loadRecordedAudit> | null>(null);
+  const report = result?.report ?? null;
   const [filter, setFilter] = useState<ResultFilter>("all");
 
   useEffect(() => {
@@ -227,11 +228,21 @@ export default function App() {
 
   function loadDemo() {
     setRpcUrl(DEMO_RPC); setStartLedger(String(DEMO_START_LEDGER)); setEndLedger("latest");
-    setManifestText(demoManifestText); setKeeperText(demoKeeperText); setReport(null); setError(""); setState("ready");
+    setManifestText(demoManifestText); setKeeperText(demoKeeperText); setResult(null); setError(null); setState("ready");
+  }
+
+  function showResult(next: NonNullable<typeof result>) {
+    setResult(next); setState("complete"); setFilter("all");
+    requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  function viewRecordedAudit() {
+    setError(null);
+    showResult(loadRecordedAudit());
   }
 
   async function runAudit() {
-    setState("running"); setError(""); setReport(null);
+    setState("running"); setError(null); setResult(null);
     try {
       let manifestJson: unknown;
       let keeperJson: unknown;
@@ -250,12 +261,13 @@ export default function App() {
         manifest: manifest.value,
         keeperInventory: keeper.value,
         startLedger: start,
+        requireRetainedStart: true,
         ...(end === undefined ? {} : { endLedgerExclusive: end }),
       });
-      setReport(nextReport); setState("complete"); setFilter("all");
-      requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      showResult({ kind: "live", report: nextReport });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause)); setState("error");
+      setError({ message: cause instanceof Error ? cause.message : String(cause), historyExpired: cause instanceof EventHistoryExpiredError });
+      setState("error");
     }
   }
 
@@ -264,7 +276,8 @@ export default function App() {
     const blob = new Blob([`${JSON.stringify(report, null, 2)}\n`], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
-    anchor.href = url; anchor.download = `key-atlas-${report.contractId.slice(0, 10)}-${report.generatedAt.slice(0, 10)}.json`; anchor.click();
+    const prefix = result?.kind === "recorded" ? "key-atlas-recorded" : "key-atlas";
+    anchor.href = url; anchor.download = `${prefix}-${report.contractId.slice(0, 10)}-${report.generatedAt.slice(0, 10)}.json`; anchor.click();
     URL.revokeObjectURL(url);
   }
 
@@ -333,6 +346,7 @@ export default function App() {
             <h2>Check your contract’s storage keys.</h2>
             <p>Start with the demo or bring your own manifest, keeper inventory, and ledger range. The report records the evidence behind each finding and exports as JSON for review.</p>
             <button className="secondary-button demo-reset" type="button" onClick={loadDemo} disabled={state === "running"}>Restore demo inputs</button>
+            <button className="secondary-button demo-reset" type="button" onClick={viewRecordedAudit} disabled={state === "running"}>View recorded audit</button>
           </div>
           <div className="console-card">
             <div className="console-card-head"><div><span>AUDIT CONFIGURATION</span><strong>Stellar Testnet</strong></div><span className="connection-state">Read-only</span></div>
@@ -346,7 +360,14 @@ export default function App() {
               <FileEditor id="keeper" label="Keeper inventory" hint="Operator-owned coverage" value={keeperText} onChange={setKeeperText} />
             </div>
             <div className="source-summary"><div><span>EXPECTED KEYS</span><strong>{manifestCount === null ? "Invalid JSON" : `${manifestCount} declared`}</strong></div><div><span>KEEPER COVERAGE</span><strong>{keeperCount === null ? "Invalid JSON" : `${keeperCount} supplied`}</strong></div><div><span>EVENT WINDOW</span><strong>{rangeLabel}</strong></div></div>
-            {state === "error" && <div className="error-panel" role="alert"><strong>Audit could not run</strong><pre>{error}</pre><p>Nothing was marked healthy. Correct the input or RPC issue and try again.</p></div>}
+            {error && <div className="error-panel">
+              <div role="alert">
+                <strong>{error.historyExpired ? "The requested event history has aged out" : "Audit could not run"}</strong>
+                <p>{error.message}</p>
+                <p>{error.historyExpired ? "Choose a newer start ledger or view the recorded Testnet demo." : "Correct the input or RPC issue and try again."}</p>
+              </div>
+              {error.historyExpired && <button className="secondary-button demo-reset" type="button" onClick={viewRecordedAudit}>View recorded audit</button>}
+            </div>}
             <div className="run-row">
               <div><span className="privacy-dot" /> Local configuration · public read-only RPC</div>
               <button className="run-button" type="button" disabled={state === "running"} onClick={() => void runAudit()}>{state === "running" ? <><span className="spinner" /> Reading evidence…</> : <>Run storage audit <ArrowIcon /></>}</button>
@@ -360,7 +381,12 @@ export default function App() {
           ) : (
             <>
               <div className="results-header">
-                <div><span className="section-label">Audit evidence</span><h2>{summary?.actionable ? `${summary.actionable} ${summary.actionable === 1 ? "key needs" : "keys need"} attention.` : "No configured drift found."}</h2><p>Checked at ledger {report.source?.checkedAtLedger.toLocaleString() ?? "unknown"} · Protocol {report.source?.protocolVersion ?? "unknown"} · {report.coverage.status} event coverage</p></div>
+                <div>
+                  <span className="section-label">{result?.kind === "recorded" ? "Recorded Testnet audit" : "Live audit evidence"}</span>
+                  <h2>{summary?.actionable ? `${summary.actionable} ${summary.actionable === 1 ? "key needs" : "keys need"} attention.` : "No configured drift found."}</h2>
+                  {result?.kind === "recorded" && <p>Captured at ledger {result.capturedAtLedger.toLocaleString()}. TTLs and findings reflect that capture, and this view does not query the RPC.</p>}
+                  <p>{result?.kind === "recorded" ? "At capture" : `Checked at ledger ${report.source?.checkedAtLedger.toLocaleString() ?? "unknown"}`} · Protocol {report.source?.protocolVersion ?? "unknown"} · {report.coverage.status} event coverage</p>
+                </div>
                 <button className="secondary-button export" type="button" onClick={exportReport}><DownloadIcon /> Export JSON report</button>
               </div>
               <div className="summary-grid">
