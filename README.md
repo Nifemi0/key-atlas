@@ -4,6 +4,8 @@ Key Atlas helps Soroban developers and keeper operators catch storage keys that 
 
 [Open the hosted Testnet demo](https://nifemi0.github.io/key-atlas/)
 
+[Watch the recorded audit and download its JSON report](https://nifemi0.github.io/key-atlas/demo/)
+
 ## Try the seeded Testnet audit
 
 Requirements: Node.js 22 or newer and npm. Run from the repository root:
