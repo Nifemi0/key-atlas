@@ -1,9 +1,9 @@
-import { Address, Contract, Networks, StrKey } from "@stellar/stellar-sdk/base";
+import { Address, Contract, Networks, scValToNative, StrKey } from "@stellar/stellar-sdk/base";
 import { rpc } from "@stellar/stellar-sdk";
 import { ScVal, TransactionEnvelope, type LedgerKey } from "@stellar/stellar-sdk/xdr";
 import {
   SCAN_LIMITATION, scanTtl, sortScannedKeys, type ContractScanReport,
-  type Durability, type ScanKey, type ScanNetwork,
+  type Durability, type ScanKey, type ScanLookback, type ScanNetwork,
 } from "@soroban-key-auditor/audit-core";
 import { createRpcServer, sanitizedRpcOrigin, type RpcLike } from "./rpc.js";
 import { buildContractDataLedgerKey, parseScValXdr, StellarKeyError } from "./xdr.js";
@@ -13,11 +13,11 @@ export const SCAN_ENDPOINTS: Record<ScanNetwork, string> = {
   mainnet: "https://soroban-rpc.mainnet.stellar.gateway.fm",
 };
 const PAGE_SIZE = 100;
-const PAGE_CAP = 20;
+const CURSOR_PAGE_CAP = 20;
+const RANGE_CHUNK = 9_000;
 const TRANSACTION_CONCURRENCY = 3;
 const ENTRY_BATCH = 50;
 const KEY_CAP = 500;
-const LOOKBACK_MAX = 9_000;
 
 type ScanRpc = Pick<RpcLike, "getNetwork" | "getHealth" | "getLedgerEntries" | "getEvents"> &
   Pick<rpc.Server, "getTransaction">;
@@ -26,7 +26,7 @@ export interface ScanOptions {
   contractId: string;
   network: ScanNetwork;
   rpcUrl?: string;
-  lookback?: number;
+  lookback?: ScanLookback;
   transactionCap?: number;
   extraKeys?: string;
   signal?: AbortSignal;
@@ -47,28 +47,47 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function describeKey(key: ScVal, depth = 0): string {
+export function describeKey(key: ScVal, depth = 0): string {
+  if (depth >= 5) return "…";
   switch (key.type) {
     case "scvSymbol":
     case "scvString":
       return key.value.slice(0, 90) || "(empty string)";
     case "scvVec":
-      if (key.value && depth < 2) {
+      if (key.value) {
         const [first, ...rest] = key.value;
-        if (first?.type === "scvSymbol" && rest.length) {
-          return `${first.value}(${rest.slice(0, 3).map((item) => describeKey(item, depth + 1)).join(", ")}${rest.length > 3 ? ", …" : ""})`;
+        if (first?.type === "scvSymbol") {
+          return rest.length ? `${first.value}(${rest.slice(0, 3).map((item) => describeKey(item, depth + 1)).join(", ")}${rest.length > 3 ? ", …" : ""})` : first.value;
         }
         return `[${key.value.slice(0, 4).map((item) => describeKey(item, depth + 1)).join(", ")}${key.value.length > 4 ? ", …" : ""}]`;
       }
       break;
-    case "scvAddress":
-      return Address.fromScAddress(key.value).toString();
+    case "scvMap":
+      if (key.value) {
+        const entries = key.value.slice(0, 5).map((entry) =>
+          `${describeKey(entry.key, depth + 1)}: ${describeKey(entry.val, depth + 1)}`);
+        return `{ ${entries.join(", ")}${key.value.length > 5 ? ", …" : ""} }`;
+      }
+      break;
+    case "scvAddress": {
+      try {
+        const address = Address.fromScAddress(key.value).toString();
+        return `${address.slice(0, 6)}…${address.slice(-4)}`;
+      } catch {
+        return "Address";
+      }
+    }
     case "scvBool":
     case "scvU32":
     case "scvI32":
     case "scvU64":
     case "scvI64":
       return String(key.value);
+    case "scvU128":
+    case "scvI128":
+    case "scvU256":
+    case "scvI256":
+      return String(scValToNative(key));
   }
   return `${key.type.slice(3)} (${key.toXdr("base64").slice(0, 24)}…)`;
 }
@@ -116,20 +135,26 @@ function entryTtl(entry: { liveUntilLedgerSeq?: number } | undefined, checkedAtL
   return scanTtl(checkedAtLedger, entry.liveUntilLedgerSeq);
 }
 
-export async function scanContract(options: ScanOptions, client?: ScanRpc): Promise<ContractScanReport> {
+const PASSPHRASES: Record<ScanNetwork, string> = { mainnet: Networks.PUBLIC, testnet: Networks.TESTNET };
+
+type InstanceRpc = Pick<ScanRpc, "getNetwork" | "getLedgerEntries">;
+
+export async function scanContract(
+  options: ScanOptions, client?: ScanRpc, alternateClient?: InstanceRpc,
+): Promise<ContractScanReport> {
   const { contractId, network, signal, onProgress } = options;
   if (!StrKey.isValidContract(contractId)) throw new StellarKeyError("Enter a valid Stellar contract ID beginning with C.");
   if (network !== "testnet" && network !== "mainnet") throw new StellarKeyError("Choose Testnet or Mainnet.");
   const lookback = options.lookback ?? 2_000;
   const transactionCap = options.transactionCap ?? 30;
-  if (!Number.isInteger(lookback) || lookback < 1 || lookback > LOOKBACK_MAX) {
-    throw new StellarKeyError(`Lookback must be an integer from 1 to ${LOOKBACK_MAX}.`);
+  if (lookback !== "retained" && (!Number.isSafeInteger(lookback) || lookback < 1)) {
+    throw new StellarKeyError("Lookback must be a positive integer or retained.");
   }
   if (!Number.isInteger(transactionCap) || transactionCap < 1 || transactionCap > 100) {
     throw new StellarKeyError("Transaction cap must be an integer from 1 to 100.");
   }
   const rpcUrl = options.rpcUrl ?? SCAN_ENDPOINTS[network];
-  const networkPassphrase = network === "mainnet" ? Networks.PUBLIC : Networks.TESTNET;
+  const networkPassphrase = PASSPHRASES[network];
   const extras = extraLedgerKeys(options.extraKeys ?? "", contractId, networkPassphrase);
   const server = client ?? createRpcServer(rpcUrl);
   const contract = new Contract(contractId);
@@ -156,14 +181,15 @@ export async function scanContract(options: ScanOptions, client?: ScanRpc): Prom
   if (chain.passphrase !== networkPassphrase) throw new Error(`This endpoint does not serve Stellar ${network === "mainnet" ? "Mainnet" : "Testnet"}.`);
   const health = await request(() => server.getHealth());
   const endLedger = health.latestLedger;
-  const startLedger = Math.max(health.oldestLedger, endLedger - lookback + 1);
+  const startLedger = lookback === "retained" ? health.oldestLedger : Math.max(health.oldestLedger, endLedger - lookback + 1);
   const notes: string[] = [];
   let eventsWithoutHash = 0;
   let instance: ContractScanReport["instance"];
   const keys: ScanKey[] = [];
+  const instanceXdr = instanceKey.toXdr("base64");
   try {
     const result = await request(() => server.getLedgerEntries(instanceKey));
-    const entry = result.entries.find((row) => row.key.toXdr("base64") === instanceKey.toXdr("base64"));
+    const entry = result.entries.find((row) => row.key.toXdr("base64") === instanceXdr);
     instance = entryTtl(entry, result.latestLedger);
     if (entry?.val.type === "contractData" && entry.val.value.val.type === "scvContractInstance") {
       for (const { key } of entry.val.value.val.value.storage ?? []) {
@@ -177,39 +203,83 @@ export async function scanContract(options: ScanOptions, client?: ScanRpc): Prom
     instance = { status: "unknown", reason: `Instance read failed: ${message(error)}` };
   }
 
+  let alternateNetwork: ContractScanReport["alternateNetwork"];
+  let alternateNetworkCheckFailed = false;
+  if (instance.status === "archived-or-not-found" && (!client || alternateClient)) {
+    const otherNetwork = network === "mainnet" ? "testnet" : "mainnet";
+    onProgress?.(`Checking for this contract on ${otherNetwork === "mainnet" ? "Mainnet" : "Testnet"}…`);
+    try {
+      const other = alternateClient ?? createRpcServer(SCAN_ENDPOINTS[otherNetwork]);
+      const otherChain = await request(() => other.getNetwork());
+      if (otherChain.passphrase !== PASSPHRASES[otherNetwork]) throw new Error("Unexpected network passphrase");
+      const result = await request(() => other.getLedgerEntries(instanceKey));
+      if (result.entries.some((entry) => entry.key.toXdr("base64") === instanceXdr &&
+          entry.val.type === "contractData" && entry.val.value.val.type === "scvContractInstance")) {
+        alternateNetwork = { network: otherNetwork, checkedAtLedger: result.latestLedger };
+      }
+    } catch {
+      signal?.throwIfAborted();
+      alternateNetworkCheckFailed = true;
+    }
+  }
+
   const transactions = new Map<string, number>();
   const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contractId] }];
-  let cursor: string | undefined;
+  let scannedFromLedger = startLedger;
   let scannedThroughLedger = startLedger - 1;
   let capHit = false;
+  let cursorPages = 0;
+  let refreshedRetention = false;
   try {
-    for (let page = 1; page <= PAGE_CAP; page++) {
-      onProgress?.(`Scanning recent events · page ${page}, ${transactions.size} transactions found`);
-      const response = await request(() => server.getEvents(cursor
-        ? { cursor, filters, limit: PAGE_SIZE }
-        : { startLedger, endLedger: endLedger + 1, filters, limit: PAGE_SIZE }));
-      const inRange = response.events.filter((event) => event.ledger >= startLedger && event.ledger <= endLedger);
-      const lastEvent = inRange.at(-1);
-      if (lastEvent) scannedThroughLedger = Math.max(scannedThroughLedger, lastEvent.ledger - 1);
-      for (const event of inRange) {
-        if (event.txHash) transactions.set(event.txHash, event.ledger);
-        else eventsWithoutHash++;
-      }
-      if (transactions.size > transactionCap) {
-        // The returned page was read in full, but its last ledger may continue on the next page.
-        capHit = true;
-        notes.push("Transaction cap reached. Some discovered transactions were left undecoded, and later events may be unscanned.");
-        break;
-      }
-      if (!response.events.length || response.events.some((event) => event.ledger > endLedger)) {
-        scannedThroughLedger = endLedger;
-        break;
-      }
-      if (!response.cursor || response.cursor === cursor) throw new Error("RPC did not advance its event cursor.");
-      cursor = response.cursor;
-      if (page === PAGE_CAP) {
-        capHit = true;
-        notes.push("Event page cap reached before the full window could be scanned.");
+    for (let chunkStart = startLedger; !alternateNetwork && chunkStart <= endLedger && !capHit;) {
+      const chunkEnd = Math.min(chunkStart + RANGE_CHUNK, endLedger + 1);
+      let cursor: string | undefined;
+      const seenCursors = new Set<string>();
+      for (;;) {
+        onProgress?.(`Scanning ledgers ${chunkStart.toLocaleString()}–${(chunkEnd - 1).toLocaleString()} · ${transactions.size} transactions found`);
+        let response;
+        try {
+          response = await request(() => server.getEvents(cursor
+            ? { cursor, filters, limit: PAGE_SIZE }
+            : { startLedger: chunkStart, endLedger: chunkEnd, filters, limit: PAGE_SIZE }));
+        } catch (error) {
+          // The RPC can evict a ledger between the initial health check and first query.
+          if (cursor || chunkStart !== startLedger || refreshedRetention) throw error;
+          const latestHealth = await request(() => server.getHealth());
+          if (latestHealth.oldestLedger <= chunkStart || latestHealth.oldestLedger > endLedger) throw error;
+          refreshedRetention = true;
+          chunkStart = latestHealth.oldestLedger;
+          scannedFromLedger = chunkStart;
+          scannedThroughLedger = chunkStart - 1;
+          notes.push("The oldest ledgers expired during setup. The scan starts at the updated RPC retention boundary.");
+          break;
+        }
+        const inRange = response.events.filter((event) => event.ledger >= chunkStart && event.ledger < chunkEnd);
+        const lastEvent = inRange.at(-1);
+        if (lastEvent) scannedThroughLedger = Math.max(scannedThroughLedger, lastEvent.ledger - 1);
+        for (const event of inRange) {
+          if (event.txHash) transactions.set(event.txHash, event.ledger);
+          else eventsWithoutHash++;
+        }
+        if (transactions.size > transactionCap) {
+          capHit = true;
+          notes.push("Transaction cap reached. Some discovered transactions were left undecoded, and later events may be unscanned.");
+          break;
+        }
+        if (!response.events.length || response.events.some((event) => event.ledger >= chunkEnd)) {
+          scannedThroughLedger = chunkEnd - 1;
+          chunkStart = chunkEnd;
+          break;
+        }
+        if (cursorPages >= CURSOR_PAGE_CAP) {
+          capHit = true;
+          notes.push("Event pagination cap reached before the full window could be scanned.");
+          break;
+        }
+        if (!response.cursor || seenCursors.has(response.cursor)) throw new Error("RPC did not advance its event cursor.");
+        seenCursors.add(response.cursor);
+        cursor = response.cursor;
+        cursorPages++;
       }
     }
   } catch (error) {
@@ -219,7 +289,7 @@ export async function scanContract(options: ScanOptions, client?: ScanRpc): Prom
   if (eventsWithoutHash) notes.push(`${eventsWithoutHash} events had no transaction hash.`);
 
   const targets = new Map<string, { key: LedgerKey; lastSeen?: ScanKey["lastSeen"] }>();
-  for (const key of extras) targets.set(key.toXdr("base64"), { key });
+  if (!alternateNetwork) for (const key of extras) targets.set(key.toXdr("base64"), { key });
   const selected = [...transactions].slice(0, transactionCap);
   let transactionsDecoded = 0;
   let keyCapHit = false;
@@ -284,8 +354,12 @@ export async function scanContract(options: ScanOptions, client?: ScanRpc): Prom
   return {
     scanSchemaVersion: "1.0", generatedAt: new Date().toISOString(),
     contractId, network, networkPassphrase, rpcOrigin: sanitizedRpcOrigin(rpcUrl), instance,
+    ...(alternateNetwork ? { alternateNetwork } : {}),
+    ...(alternateNetworkCheckFailed ? { alternateNetworkCheckFailed } : {}),
     coverage: {
-      startLedger, endLedger, scannedThroughLedger, ledgersScanned: scannedThroughLedger - startLedger + 1,
+      startLedger, endLedger, scannedThroughLedger,
+      ...(scannedThroughLedger >= scannedFromLedger ? { scannedFromLedger } : {}),
+      ledgersScanned: scannedThroughLedger - scannedFromLedger + 1,
       transactionsFound: transactions.size, transactionsDecoded, transactionCap, capHit, notes,
     },
     keys: keys.sort(sortScannedKeys),

@@ -41,7 +41,8 @@ entry and the audit preserves that state as unknown/incomplete.
 node apps/cli/dist/main.js scan --contract CD25MNVTZDL4Y3XBCPCJXGXATV5WUHHOWMYFF4YBEGU5FCPGMYTVG5JY --network mainnet --lookback 6000 --max-transactions 20 --out outputs/blend-scan.json --manifest-out outputs/blend-manifest.json
 ```
 
-Testnet is the default. Use `--rpc-url` to choose an HTTPS endpoint. The scanner
+Mainnet is the scanner default. Use `--network testnet` for Testnet and
+`--rpc-url` to choose an HTTPS endpoint. The scanner
 checks the endpoint's network passphrase. The public Mainnet default supports
 cross-origin browser requests and may throttle or be unavailable.
 
@@ -54,15 +55,19 @@ ledger returned with that entry. Instance storage fields share their
 instance's TTL.
 
 By default, the CLI requests 2,000 recent ledgers and decodes at most 30
-transactions. The accepted limits are 1–9,000 ledgers and 1–100 transactions.
-The scan also stops after 20 event pages and checks at most 500 distinct
+transactions. Pass a positive ledger count or `--lookback retained` to request
+the full history held by the RPC. The scanner divides the effective window
+into queries of at most 9,000 ledgers and reports the fully scanned range.
+The transaction cap can be 1–100. The scan also caps cursor requests at 20
+and checks at most 500 distinct
 addressable keys. Supply additional keys using `--extra-keys-file`. Each line
 contains `persistent` or `temporary` followed by a base64 ScVal XDR or a
 literal such as `symbol:Admin`. Press Ctrl+C to cancel.
 
 Without `--out`, JSON goes to stdout and progress goes to stderr. Exit 0
 means the scan finished within its bounds. Exit 3 means some evidence was
-incomplete or a cap was reached. Exit 2 means invalid input or usage,
+incomplete, a cap was reached, or the instance was found on the other network.
+Exit 2 means invalid input or usage,
 exit 4 means startup failed, and exit 130 means canceled.
 
 `--manifest-out` exports individually addressable keys as informational

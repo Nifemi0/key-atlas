@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
-  SCAN_LIMITATION, SECONDS_PER_LEDGER_ESTIMATE, scanToManifest,
-  type ContractScanReport, type ScanKey, type ScanNetwork,
+  SCAN_LIMITATION, daysToLedgers, scanToManifest, summarizeScan,
+  type ContractScanReport, type ScanKey, type ScanLookback, type ScanNetwork,
 } from "@soroban-key-auditor/audit-core";
 import { SCAN_ENDPOINTS, scanContract, STORAGE_KEY_EVENT_SCHEMA } from "@soroban-key-auditor/stellar-adapter";
 
@@ -12,15 +12,43 @@ const STATUS: Record<ScanKey["status"], string> = {
   unknown: "Unknown",
 };
 
+const NETWORK_NAME = { mainnet: "Mainnet", testnet: "Testnet" } as const;
+const EXAMPLES = [
+  ["Blend Backstop v2.1", "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ"],
+  ["Blend Emitter", "CCOQM6S7ICIUWA225O5PSJWUBEMXGFSSW2PQFO6FP4DQEKMS5DASRGRR"],
+  ["Soroswap Factory", "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2"],
+] as const;
+const WINDOWS = [
+  ["About 12 hours", daysToLedgers(0.5)],
+  ["About 1 day", daysToLedgers(1)],
+  ["About 3 days", daysToLedgers(3)],
+  ["All retained history", "retained"],
+] as const;
+
 function ttlLabel(key: ContractScanReport["instance"]) {
   if (key.remainingLedgers === undefined) return "—";
-  const days = key.remainingLedgers * SECONDS_PER_LEDGER_ESTIMATE / 86_400;
+  const days = key.remainingLedgers / daysToLedgers(1);
   return `${key.remainingLedgers.toLocaleString()} ledgers · ≈ ${days.toFixed(2)} days`;
 }
 
-function ScanResults({ report }: { report: ContractScanReport }) {
+function ScanResults({ report, onSwitch }: {
+  report: ContractScanReport;
+  onSwitch: (network: ScanNetwork, contractId: string) => void;
+}) {
   const { coverage, instance } = report;
+  const [shareStatus, setShareStatus] = useState("");
+  const [shareLink, setShareLink] = useState("");
+  const fields = report.keys.filter((key) => key.durability === "instance");
+  const dataKeys = report.keys.filter((key) => key.durability !== "instance");
+  const scanSummary = summarizeScan(report);
   const exportable = report.keys.some((key) => key.durability !== "instance");
+  const instanceRow: ScanKey = {
+    ...instance, name: "Contract instance", keyScValXdr: "", durability: "instance", source: "instance",
+  };
+  const rows = [...dataKeys, instanceRow].sort((a, b) =>
+    (a.liveUntilLedger ?? Infinity) - (b.liveUntilLedger ?? Infinity));
+  const start = coverage.scannedFromLedger ?? coverage.startLedger;
+  const alternate = report.alternateNetwork;
   function exportManifest() {
     const manifest = scanToManifest(report, STORAGE_KEY_EVENT_SCHEMA);
     const url = URL.createObjectURL(new Blob([`${JSON.stringify(manifest, null, 2)}\n`], { type: "application/json" }));
@@ -31,72 +59,108 @@ function ScanResults({ report }: { report: ContractScanReport }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function copyLink() {
+    const link = new URL(window.location.pathname, window.location.origin);
+    link.search = new URLSearchParams({ network: report.network, contract: report.contractId }).toString();
+    try {
+      await navigator.clipboard.writeText(link.href);
+      setShareStatus("Scan link copied.");
+    } catch {
+      setShareLink(link.href);
+      setShareStatus("Copy the link from the field.");
+    }
+  }
+
   return (
-    <div className="scan-results">
+    <div className="scan-results" id="scan-results">
       <h2>Scan results</h2>
-      <p className="scan-contract-id">{report.network === "mainnet" ? "Mainnet" : "Testnet"} · {report.contractId}</p>
-      <p><strong>Contract instance:</strong> {STATUS[instance.status]} · {ttlLabel(instance)}
-        {instance.checkedAtLedger !== undefined && ` · checked at ledger ${instance.checkedAtLedger.toLocaleString()}`}
-        {instance.reason && ` · ${instance.reason}`}
-      </p>
+      <p className="scan-contract-id">{NETWORK_NAME[report.network]} · {report.contractId}</p>
+      {alternate && <div className="scan-switch">
+        <p>The <strong>{NETWORK_NAME[report.network]}</strong> RPC did not return this instance. It was found on <strong>{NETWORK_NAME[alternate.network]}</strong> at ledger {alternate.checkedAtLedger.toLocaleString()}.</p>
+        <button className="primary-button" type="button" onClick={() => onSwitch(alternate.network, report.contractId)}>Scan on {NETWORK_NAME[alternate.network]}</button>
+      </div>}
+      {report.alternateNetworkCheckFailed && <p>The other network’s RPC could not be checked.</p>}
       <p><strong>Event window:</strong> {coverage.startLedger.toLocaleString()}–{coverage.endLedger.toLocaleString()}
-        {" · "}{coverage.ledgersScanned.toLocaleString()} ledgers fully scanned
+      </p>
+      <p><strong>Fully scanned:</strong> {coverage.ledgersScanned
+        ? `${start.toLocaleString()}–${coverage.scannedThroughLedger.toLocaleString()} (${coverage.ledgersScanned.toLocaleString()} ledgers)`
+        : "No complete ledgers"}
         {" · "}{coverage.transactionsFound} transactions found · {coverage.transactionsDecoded} decoded
-        {" · "}{coverage.capHit ? "Scan cap reached" : "Within scan caps"}
+        {coverage.capHit && " · Scan cap reached"}
       </p>
       {coverage.notes.length > 0 && <details open><summary>Coverage notes</summary>
         <ul>{coverage.notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
       </details>}
-      {report.keys.length === 0 ? <p>No storage keys were returned by these sources in this scan.</p> : (
+      {!alternate && <>
+        <dl className="scan-summary" aria-label="Scan summary">
+          <div><dt>Keys found</dt><dd>{scanSummary.keysFound.toLocaleString()}</dd></div>
+          <div><dt>Soonest expiry</dt><dd>{scanSummary.soonestExpiryLedgers === undefined
+            ? "Unknown" : `≈ ${(scanSummary.soonestExpiryLedgers / daysToLedgers(1)).toFixed(2)} days`}</dd></div>
+          <div><dt>Within 7 days</dt><dd>{scanSummary.within7Days.toLocaleString()}</dd></div>
+          <div><dt>Within 30 days</dt><dd>{scanSummary.within30Days.toLocaleString()}</dd></div>
+          <div><dt>Archived or not found</dt><dd>{scanSummary.archivedOrNotFound.toLocaleString()}</dd></div>
+        </dl>
+        <p>Expiry counts include known TTLs for persistent entries and the shared contract instance. They overlap. Day estimates use five seconds per ledger, and short TTLs are normal for temporary storage.</p>
         <div className="scan-table" tabIndex={0} aria-label="Discovered storage keys">
-          <table>
+          <table role="table">
             <thead><tr><th scope="col">Key</th><th scope="col">Durability</th><th scope="col">State</th><th scope="col">Remaining TTL</th><th scope="col">Last seen</th></tr></thead>
-            <tbody>{report.keys.map((key) => (
-              <tr key={`${key.durability}:${key.keyScValXdr}`}>
-                <th scope="row"><details><summary>{key.name}</summary><code>{key.keyScValXdr}</code></details></th>
-                <td>{key.durability}</td>
-                <td>{STATUS[key.status]}{key.reason && <small>{key.reason}</small>}</td>
-                <td>{ttlLabel(key)}{key.checkedAtLedger !== undefined && <small>Checked at {key.checkedAtLedger.toLocaleString()}</small>}</td>
-                <td>{key.lastSeen
+            <tbody role="rowgroup">{rows.map((key) => (
+              <tr key={`${key.durability}:${key.keyScValXdr}`} role="row">
+                <th scope="row" role="rowheader">{key.durability === "instance" ? fields.length > 0
+                  ? <details><summary>Contract instance · {fields.length} {fields.length === 1 ? "field" : "fields"}</summary>
+                    <ul>{fields.map((field) => <li key={field.keyScValXdr}><strong>{field.name}</strong> <code>{field.keyScValXdr}</code></li>)}</ul>
+                  </details> : key.name
+                  : <details><summary>{key.name}</summary><code>{key.keyScValXdr}</code></details>}</th>
+                <td role="cell" data-label="Durability">{key.durability}</td>
+                <td role="cell" data-label="State">{STATUS[key.status]}{key.reason && <small>{key.reason}</small>}</td>
+                <td role="cell" data-label="Remaining TTL">{ttlLabel(key)}{key.checkedAtLedger !== undefined && <small>Checked at {key.checkedAtLedger.toLocaleString()}</small>}</td>
+                <td role="cell" data-label="Last seen">{key.lastSeen
                   ? <a href={`https://stellar.expert/explorer/${report.network === "mainnet" ? "public" : "testnet"}/tx/${key.lastSeen.transactionHash}`} target="_blank" rel="noreferrer">Ledger {key.lastSeen.ledger.toLocaleString()}</a>
                   : key.source === "instance" ? "Instance storage" : "Supplied key"}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      )}
-      <p>Short TTLs are normal for temporary storage. Day estimates use five seconds per ledger.</p>
-      <button className="primary-button" type="button" disabled={!exportable} onClick={exportManifest}>Export as manifest</button>
-      <p>Review retention policies before importing the manifest into the <a href="#configure">advanced audit</a>. Instance fields share one TTL and are excluded from manifest export.</p>
+        <div className="scan-actions">
+          <button className="primary-button" type="button" disabled={!exportable} onClick={exportManifest}>Export as manifest</button>
+          <button className="secondary-button scan-secondary" type="button" onClick={() => void copyLink()}>Copy scan link</button>
+        </div>
+        <span role="status">{shareStatus}</span>
+        {shareLink && <label className="scan-share">Scan link<input readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()} /></label>}
+        <p>Review retention policies before importing the manifest into the <a href="#configure">advanced audit</a>. Instance fields share one TTL and are excluded from manifest export.</p>
+      </>}
     </div>
   );
 }
 
 export default function ScanConsole() {
-  const [network, setNetwork] = useState<ScanNetwork>("testnet");
-  const [rpcUrl, setRpcUrl] = useState<string>(SCAN_ENDPOINTS.testnet);
-  const [contractId, setContractId] = useState("");
+  const [initial] = useState(() => new URLSearchParams(window.location.search));
+  const [network, setNetwork] = useState<ScanNetwork>(() => initial.get("network") === "testnet" ? "testnet" : "mainnet");
+  const [rpcUrl, setRpcUrl] = useState<string>(() => SCAN_ENDPOINTS[network]);
+  const [contractId, setContractId] = useState(() => initial.get("contract")?.trim() ?? "");
   const [extraKeys, setExtraKeys] = useState("");
-  const [lookback, setLookback] = useState("6000");
+  const [lookback, setLookback] = useState<ScanLookback>(daysToLedgers(0.5));
   const [report, setReport] = useState<ContractScanReport>();
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
 
-  async function run(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function run(id: string, chain: ScanNetwork, endpoint: string, suppliedKeys: string) {
     if (controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
     setRunning(true); setError(""); setReport(undefined); setProgress("Preparing scan…");
     try {
       const result = await scanContract({
-        contractId: contractId.trim(), network, rpcUrl: rpcUrl.trim(),
-        extraKeys, lookback: Number(lookback), signal: abort.signal,
+        contractId: id.trim(), network: chain, rpcUrl: endpoint.trim(),
+        extraKeys: suppliedKeys, lookback, signal: abort.signal,
         onProgress: (label) => { if (!abort.signal.aborted) setProgress(label); },
       });
-      if (!abort.signal.aborted) setReport(result);
+      if (!abort.signal.aborted) {
+        setReport(result);
+        requestAnimationFrame(() => document.getElementById("scan-results")?.scrollIntoView({ block: "nearest" }));
+      }
       setProgress(abort.signal.aborted ? "Scan canceled." : "Scan finished.");
     } catch (cause) {
       setProgress(abort.signal.aborted ? "Scan canceled." : "");
@@ -107,6 +171,23 @@ export default function ScanConsole() {
     }
   }
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void run(contractId, network, rpcUrl, extraKeys);
+  }
+
+  function selectNetwork(next: ScanNetwork) {
+    setNetwork(next);
+    setRpcUrl(SCAN_ENDPOINTS[next]);
+  }
+
+  function runPreset(chain: ScanNetwork, id: string, suppliedKeys = "") {
+    setContractId(id);
+    selectNetwork(chain);
+    setExtraKeys(suppliedKeys);
+    void run(id, chain, SCAN_ENDPOINTS[chain], suppliedKeys);
+  }
+
   return (
     <section className="scan-section" id="scan" aria-labelledby="scan-heading">
       <div className="console-intro">
@@ -115,17 +196,22 @@ export default function ScanConsole() {
         <p>{SCAN_LIMITATION}</p>
         <p><a href="#configure">Open advanced manifest and keeper audit</a></p>
       </div>
-      <form className="console-card scan-form" onSubmit={run}>
+      <form className="console-card scan-form" onSubmit={submit}>
         <label>Contract ID<input value={contractId} required disabled={running} onChange={(event) => setContractId(event.target.value)} placeholder="C…" spellCheck={false} /></label>
-        <label>Network<select value={network} disabled={running} onChange={(event) => {
-          const selected = event.target.value as ScanNetwork;
-          setNetwork(selected);
-          setRpcUrl(SCAN_ENDPOINTS[selected]);
-        }}><option value="testnet">Testnet</option><option value="mainnet">Mainnet</option></select></label>
+        <div className="scan-examples" aria-label="Mainnet examples">
+          <span>Try an example</span>
+          <div>{EXAMPLES.map(([name, id]) => <button className="secondary-button scan-secondary" key={id} type="button" disabled={running} onClick={() => runPreset("mainnet", id)}>{name}</button>)}</div>
+        </div>
+        <div className="scan-selects">
+          <label>Network<select value={network} disabled={running} onChange={(event) => selectNetwork(event.target.value as ScanNetwork)}>
+            <option value="mainnet">Mainnet</option><option value="testnet">Testnet</option>
+          </select></label>
+          <label>Event window<select value={lookback} disabled={running} onChange={(event) => setLookback(event.target.value === "retained" ? "retained" : Number(event.target.value))}>
+            {WINDOWS.map(([label, value]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+        </div>
         <details>
-          <summary>Scan window, RPC endpoint and extra keys</summary>
-          <label>Recent ledgers<input inputMode="numeric" value={lookback} disabled={running} onChange={(event) => setLookback(event.target.value)} /></label>
-          <small>Enter 1 to 9,000 ledgers. The window starts within the RPC's retained history.</small>
+          <summary>RPC endpoint and extra keys</summary>
           <label>RPC endpoint<input inputMode="url" disabled={running} value={rpcUrl} onChange={(event) => setRpcUrl(event.target.value)} /></label>
           <small>If the public RPC is unavailable, use an HTTPS endpoint that allows requests from this site.</small>
           <label>Extra keys<textarea value={extraKeys} disabled={running} onChange={(event) => setExtraKeys(event.target.value)} rows={3} placeholder="persistent symbol:Admin" spellCheck={false} /></label>
@@ -138,7 +224,7 @@ export default function ScanConsole() {
         <p role="status">{progress}</p>
         {error && <p className="error-panel" role="alert">{error} Check the contract ID, network and RPC endpoint.</p>}
       </form>
-      {report && <ScanResults report={report} />}
+      {report && <ScanResults report={report} onSwitch={(chain, id) => runPreset(chain, id, extraKeys)} />}
     </section>
   );
 }

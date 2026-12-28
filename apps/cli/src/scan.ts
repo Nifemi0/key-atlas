@@ -5,7 +5,7 @@ import { scanToManifest } from "@soroban-key-auditor/audit-core";
 import { scanContract, STORAGE_KEY_EVENT_SCHEMA } from "@soroban-key-auditor/stellar-adapter";
 import { CliUsageError } from "./args.js";
 
-const HELP = "npm run audit -- scan --contract CONTRACT_ID [--network testnet|mainnet] [--rpc-url HTTPS_URL] [--lookback 2000] [--max-transactions 30] [--extra-keys-file PATH] [--out PATH] [--manifest-out PATH]";
+const HELP = "npm run audit -- scan --contract CONTRACT_ID [--network mainnet|testnet] [--rpc-url HTTPS_URL] [--lookback 2000|retained] [--max-transactions 30] [--extra-keys-file PATH] [--out PATH] [--manifest-out PATH]";
 
 async function saveJson(path: string, data: unknown) {
   const output = resolve(path);
@@ -20,7 +20,7 @@ export async function runScanCommand(args: string[]): Promise<number> {
       args,
       options: {
         help: { type: "boolean" }, contract: { type: "string" },
-        network: { type: "string", default: "testnet" }, "rpc-url": { type: "string" },
+        network: { type: "string", default: "mainnet" }, "rpc-url": { type: "string" },
         lookback: { type: "string", default: "2000" }, "max-transactions": { type: "string", default: "30" },
         "extra-keys-file": { type: "string" }, out: { type: "string" }, "manifest-out": { type: "string" },
       },
@@ -42,7 +42,8 @@ export async function runScanCommand(args: string[]): Promise<number> {
   try {
     const report = await scanContract({
       contractId: values.contract, network: values.network,
-      lookback: Number(values.lookback), transactionCap: Number(values["max-transactions"]),
+      lookback: values.lookback === "retained" ? "retained" : Number(values.lookback),
+      transactionCap: Number(values["max-transactions"]),
       ...(values["rpc-url"] ? { rpcUrl: values["rpc-url"] } : {}),
       ...(values["extra-keys-file"] ? { extraKeys: await readFile(values["extra-keys-file"], "utf8") } : {}),
       signal: abort.signal,
@@ -50,6 +51,10 @@ export async function runScanCommand(args: string[]): Promise<number> {
     });
     if (values.out) await saveJson(values.out, report);
     else console.log(JSON.stringify(report, null, 2));
+    if (report.alternateNetwork) {
+      console.error(`The contract instance was found on ${report.alternateNetwork.network}. Rerun with --network ${report.alternateNetwork.network}.`);
+      return 3;
+    }
     if (values["manifest-out"]) await saveJson(values["manifest-out"], scanToManifest(report, STORAGE_KEY_EVENT_SCHEMA));
     return report.coverage.notes.length || report.instance.status === "unknown" ? 3 : 0;
   } catch (error) {

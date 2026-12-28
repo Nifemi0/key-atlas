@@ -6,6 +6,9 @@
     "packages/*",
     "apps/*"
   ],
+  "overrides": {
+    "axios": "1.23.0"
+  },
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

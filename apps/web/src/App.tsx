@@ -303,24 +303,6 @@ export default function App() {
 
       <main>
         <ScanConsole />
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="section-label">Soroban storage audits</span>
-            <h2>Which keys is your keeper missing?</h2>
-          </div>
-          <figure className="storage-atlas">
-            <img src={`${import.meta.env.BASE_URL}assets/storage-index-fan-hero.webp`} width="1536" height="1024" fetchPriority="high" alt="A circular index of paper tabs with one open slot" />
-            <figcaption>Illustration of a missing keeper entry</figcaption>
-          </figure>
-          <div className="hero-bottom">
-            <p>Catch Soroban storage keys that your keeper is supposed to retain but doesn’t track. Check the evidence and remaining lifetime for known keys on Stellar Testnet.</p>
-            <div className="hero-actions">
-              <a className="primary-button" href="#configure">Open audit console <ArrowIcon /></a>
-              <a href="#example">See an example</a>
-            </div>
-          </div>
-        </section>
-
         <section className="method-section" id="how-it-works">
           <div className="method-intro reveal">
           <div className="section-heading">
@@ -355,9 +337,9 @@ export default function App() {
         <div className="audit-workspace">
         <section className="console-section" id="configure">
           <div className="console-intro">
-            <span className="section-label">Audit console</span>
-            <h2>Check your contract’s storage keys.</h2>
-            <p>Start with the demo or bring your own manifest, keeper inventory, and ledger range. The report records the evidence behind each finding and exports as JSON for review.</p>
+            <span className="section-label">Advanced audit</span>
+            <h2>Which keys is your keeper missing?</h2>
+            <p>Compare the keys your keeper should retain with its inventory and compatible contract events. Start with the Testnet demo or bring your own manifest, inventory, and ledger range.</p>
             <button className="secondary-button demo-reset" type="button" onClick={loadDemo} disabled={state === "running"}>Restore demo inputs</button>
             <button className="secondary-button demo-reset" type="button" onClick={viewRecordedAudit} disabled={state === "running"}>View recorded audit</button>
           </div>

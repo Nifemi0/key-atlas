@@ -2,9 +2,12 @@ import {
   Account, Contract, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
 } from "@stellar/stellar-sdk/base";
 import type { rpc } from "@stellar/stellar-sdk";
-import { ScVal } from "@stellar/stellar-sdk/xdr";
+import {
+  ContractDataDurability, ContractDataEntry, ContractExecutable, ExtensionPoint, LedgerEntryData,
+  ScContractInstance, ScMapEntry, ScVal,
+} from "@stellar/stellar-sdk/xdr";
 import { expect, it, vi } from "vitest";
-import { footprintKeys, scanContract } from "./scan.js";
+import { describeKey, footprintKeys, scanContract } from "./scan.js";
 import { buildContractDataLedgerKey } from "./xdr.js";
 
 const contractId = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
@@ -38,11 +41,110 @@ function mockRpc() {
   return {
     getNetwork: vi.fn(async () => ({ passphrase: Networks.TESTNET, protocolVersion: "30" })),
     getHealth: vi.fn(async () => ({ status: "healthy", oldestLedger: 190, latestLedger: 200, ledgerRetentionWindow: 11 })),
-    getLedgerEntries: vi.fn(async (..._keys: Parameters<rpc.Server["getLedgerEntries"]>) => ({ entries: [], latestLedger: 201 })),
+    getLedgerEntries: vi.fn(async (..._keys: Parameters<rpc.Server["getLedgerEntries"]>): ReturnType<rpc.Server["getLedgerEntries"]> => ({ entries: [], latestLedger: 201 })),
     getEvents: vi.fn(async (_request: rpc.Api.GetEventsRequest): Promise<rpc.Api.GetEventsResponse> => emptyPage()),
     getTransaction: vi.fn(),
   };
 }
+
+function instanceEntry() {
+  return {
+    key: contract.getFootprint(),
+    val: LedgerEntryData.contractData(new ContractDataEntry({
+      ext: ExtensionPoint.v0(),
+      contract: contract.address().toScAddress(),
+      key: ScVal.scvLedgerKeyContractInstance(),
+      durability: ContractDataDurability.persistent,
+      val: ScVal.scvContractInstance(new ScContractInstance({
+        executable: ContractExecutable.contractExecutableStellarAsset(), storage: null,
+      })),
+    })),
+    lastModifiedLedgerSeq: 400,
+    liveUntilLedgerSeq: 900,
+  };
+}
+
+it.each([
+  ["testnet", "mainnet", Networks.PUBLIC],
+  ["mainnet", "testnet", Networks.TESTNET],
+] as const)("finds a live instance on %s's alternate network", async (network, otherNetwork, passphrase) => {
+  const client = mockRpc();
+  const other = mockRpc();
+  if (network === "mainnet") client.getNetwork.mockResolvedValue({ passphrase: Networks.PUBLIC, protocolVersion: "30" });
+  other.getNetwork.mockResolvedValue({ passphrase, protocolVersion: "30" });
+  other.getLedgerEntries.mockResolvedValue({ entries: [instanceEntry()], latestLedger: 410 });
+  const report = await scanContract({ ...options, network }, client, other);
+  expect(other.getLedgerEntries).toHaveBeenCalledWith(contract.getFootprint());
+  expect(report.alternateNetwork).toEqual({ network: otherNetwork, checkedAtLedger: 410 });
+  expect(report.coverage.ledgersScanned).toBe(0);
+  expect(client.getEvents).not.toHaveBeenCalled();
+});
+
+it("keeps a failed alternate RPC distinct from a verified mismatch", async () => {
+  const client = mockRpc();
+  const other = mockRpc();
+  other.getNetwork.mockRejectedValue(new Error("Offline"));
+  const report = await scanContract(options, client, other);
+  expect(report.alternateNetwork).toBeUndefined();
+  expect(report.alternateNetworkCheckFailed).toBe(true);
+  expect(client.getEvents).toHaveBeenCalledTimes(1);
+});
+
+it("does not probe the other network when the selected instance read failed", async () => {
+  const client = mockRpc();
+  const other = mockRpc();
+  client.getLedgerEntries.mockRejectedValue(new Error("Offline"));
+  const report = await scanContract(options, client, other);
+  expect(report.instance.status).toBe("unknown");
+  expect(other.getNetwork).not.toHaveBeenCalled();
+});
+
+it("chunks the retained window and rereads a cursor crossing the chunk boundary via the next range", async () => {
+  const client = mockRpc();
+  client.getHealth.mockResolvedValue({ status: "healthy", oldestLedger: 10, latestLedger: 20_010, ledgerRetentionWindow: 20_001 });
+  const hash = "b".repeat(64);
+  client.getEvents
+    .mockResolvedValueOnce({ ...emptyPage("more"), events: [event("first", hash, 8_999)] })
+    .mockResolvedValueOnce({ ...emptyPage("past"), events: [event("past", "c".repeat(64), 9_015)] });
+  client.getTransaction.mockResolvedValue({ status: "SUCCESS", envelopeXdr: fixtureTransaction().toEnvelope(), ledger: 8_999 });
+  const report = await scanContract({ ...options, lookback: "retained" }, client);
+  expect(client.getEvents.mock.calls.map(([query]) => [query.startLedger, query.endLedger, query.cursor])).toEqual([
+    [10, 9_010, undefined],
+    [undefined, undefined, "more"],
+    [9_010, 18_010, undefined],
+    [18_010, 20_011, undefined],
+  ]);
+  expect(report.coverage).toMatchObject({ scannedFromLedger: 10, scannedThroughLedger: 20_010, ledgersScanned: 20_001, transactionsFound: 1 });
+});
+
+it("refreshes a retained start that ages out before the first request", async () => {
+  const client = mockRpc();
+  client.getHealth.mockResolvedValueOnce({ status: "healthy", oldestLedger: 190, latestLedger: 200, ledgerRetentionWindow: 11 })
+    .mockResolvedValueOnce({ status: "healthy", oldestLedger: 192, latestLedger: 202, ledgerRetentionWindow: 11 });
+  client.getEvents.mockRejectedValueOnce(new Error("Start ledger outside retention"));
+  const report = await scanContract({ ...options, lookback: "retained" }, client);
+  expect(report.coverage).toMatchObject({ startLedger: 190, endLedger: 200, scannedFromLedger: 192, scannedThroughLedger: 200, ledgersScanned: 9 });
+  expect(report.coverage.notes[0]).toContain("oldest ledgers expired");
+});
+
+it("keeps completed chunks visible after a later event query fails", async () => {
+  const client = mockRpc();
+  client.getHealth.mockResolvedValue({ status: "healthy", oldestLedger: 10, latestLedger: 20_010, ledgerRetentionWindow: 20_001 });
+  client.getEvents.mockResolvedValueOnce(emptyPage()).mockRejectedValueOnce(new Error("RPC offline"));
+  const report = await scanContract({ ...options, lookback: "retained" }, client);
+  expect(report.coverage).toMatchObject({ scannedFromLedger: 10, scannedThroughLedger: 9_009, ledgersScanned: 9_000 });
+  expect(report.coverage.notes[0]).toContain("RPC offline");
+});
+
+it("shows fields and abbreviated addresses in a nested Soroban struct key", () => {
+  const field = (name: string, val: ScVal) => new ScMapEntry({ key: ScVal.scvSymbol(name), val });
+  const key = ScVal.scvVec([ScVal.scvSymbol("UserBalance"), ScVal.scvMap([
+    field("user", ScVal.scvAddress(contract.address().toScAddress())),
+    field("reserve", ScVal.scvMap([field("index", ScVal.scvU32(4))])),
+  ])]);
+  expect(describeKey(key)).toBe("UserBalance({ user: CAAAAA…D2KM, reserve: { index: 4 } })");
+  expect(describeKey(key)).not.toContain(contractId);
+});
 
 function event(id: string, txHash: string, ledger: number): rpc.Api.EventResponse {
   return {

@@ -14,7 +14,7 @@ Requirements: Node.js 22 or newer and npm. Run from the repository root:
 npm ci && npm run demo
 ```
 
-Open the URL printed by Vite. **Scan any contract** accepts a Testnet or Mainnet contract ID and reports instance storage and keys found through recent event-emitting transactions. For the seeded Testnet example, choose **Advanced audit**, then **Run storage audit**. Use **Restore demo inputs** if you previously edited the configuration.
+Open the URL printed by Vite. **Scan any contract** starts on Mainnet and also supports Testnet. Pick a contract example or enter an ID, then choose an event window. The report shows how many ledgers were fully scanned. Use **Copy scan link** to share a prefilled contract ID and network. For the seeded Testnet example, choose **Advanced audit**, then **Run storage audit**. Use **Restore demo inputs** if you previously edited the configuration.
 
 1. Inspect **Config**, which is declared critical and deliberately omitted from the keeper inventory.
 2. Inspect the **observed key** emitted by the demo contract for `Balance(admin)`, which is outside the manifest.
@@ -52,3 +52,18 @@ The static site builds into `apps/web/dist`. Build from the repository root so n
 The React console and CLI share the TypeScript audit engine. `packages/audit-core` handles validation, typed key identity, reconciliation, policy evaluation, and reports. `packages/stellar-adapter` handles RPC, event pagination, and known-key TTL reads. `contracts/demo` emits versioned key events, while `fixtures` separates synthetic inputs from the live Testnet setup.
 
 See the [testing record](docs/submission/TESTING-STATUS.md) and [license](LICENSE).
+
+## Dependency audit
+
+The December 28, 2026 audit originally reported five affected packages.
+After a same-major Axios override and the Vitest 3.2.7 patch, `npm audit --omit=dev`
+reported zero advisories. The remaining three package findings are in the test
+toolchain. The production browser build uses the Stellar SDK's fetch transport.
+
+| Initially reported package | Where it is used | Status |
+| --- | --- | --- |
+| `axios` | Production install through the SDK. Absent from the served browser bundle. | The 1.23.0 override resolves both reported advisories. [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc), [GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r) |
+| `@stellar/stellar-sdk` | Production CLI and browser. | npm inherited the Axios findings through the SDK. The override cleared that inherited entry. |
+| `vitest` | Tests only. | 3.2.7 clears the UI-server advisory. npm still reports the inherited mocker and worker issues. [GHSA-5xrq-8626-4rwp](https://github.com/advisories/GHSA-5xrq-8626-4rwp) |
+| `@vitest/mocker` | Tests only. | Two advisories remain. Patched versions are on Vitest 4. [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8) |
+| `tinypool` | Tests only. | Both advisories remain in Vitest 3's Tinypool 1.x dependency. The fixes require Tinypool 2. [GHSA-5gmw-xhrv-c9v3](https://github.com/advisories/GHSA-5gmw-xhrv-c9v3), [GHSA-85c8-ppgw-ccpr](https://github.com/advisories/GHSA-85c8-ppgw-ccpr) |

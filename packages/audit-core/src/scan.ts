@@ -5,6 +5,11 @@ export const SECONDS_PER_LEDGER_ESTIMATE = 5;
 export const EXPIRING_SOON_LEDGERS = 17_280;
 export type ScanNetwork = "testnet" | "mainnet";
 export type ScanKeyStatus = "live" | "expiring-soon" | "archived-or-not-found" | "unknown";
+export type ScanLookback = number | "retained";
+
+export function daysToLedgers(days: number): number {
+  return days * 86_400 / SECONDS_PER_LEDGER_ESTIMATE;
+}
 
 export interface ScanKey {
   name: string;
@@ -27,10 +32,13 @@ export interface ContractScanReport {
   networkPassphrase: string;
   rpcOrigin: string;
   instance: Omit<ScanKey, "name" | "keyScValXdr" | "durability" | "source" | "lastSeen">;
+  alternateNetwork?: { network: ScanNetwork; checkedAtLedger: number };
+  alternateNetworkCheckFailed?: boolean;
   coverage: {
     startLedger: number;
     endLedger: number;
     scannedThroughLedger: number;
+    scannedFromLedger?: number;
     ledgersScanned: number;
     transactionsFound: number;
     transactionsDecoded: number;
@@ -40,6 +48,19 @@ export interface ContractScanReport {
   };
   keys: ScanKey[];
   limitation: string;
+}
+
+export function summarizeScan(report: Pick<ContractScanReport, "keys" | "instance">) {
+  const entries = [report.instance, ...report.keys.filter((key) => key.durability === "persistent")];
+  const expiries = entries.flatMap((entry) => entry.remainingLedgers === undefined ? [] : [entry.remainingLedgers]);
+  return {
+    keysFound: report.keys.filter((key) => key.source !== "supplied").length,
+    soonestExpiryLedgers: expiries.length ? Math.min(...expiries) : undefined,
+    within7Days: expiries.filter((ledgers) => ledgers <= daysToLedgers(7)).length,
+    within30Days: expiries.filter((ledgers) => ledgers <= daysToLedgers(30)).length,
+    archivedOrNotFound: Number(report.instance.status === "archived-or-not-found") +
+      report.keys.filter((key) => key.durability !== "instance" && key.status === "archived-or-not-found").length,
+  };
 }
 
 export function scanTtl(checkedAtLedger: number, liveUntilLedger: number) {
