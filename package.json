@@ -11,6 +11,7 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "audit": "node apps/cli/dist/main.js",
+    "demo": "npm run build && npm run dev --workspace @soroban-key-auditor/web",
     "probe:testnet": "node scripts/probe-testnet.mjs",
     "contracts:test": "cargo test --manifest-path contracts/demo/Cargo.toml",
     "contracts:compile": "powershell -NoProfile -Command \"& 'C:\\Program Files (x86)\\Stellar CLI\\stellar.exe' contract build --manifest-path contracts/demo/Cargo.toml --locked --out-dir contracts/demo/artifacts\""
