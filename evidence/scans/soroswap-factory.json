@@ -1,0 +1,68 @@
+{
+  "scanSchemaVersion": "1.0",
+  "generatedAt": "2026-12-28T11:35:20.791Z",
+  "contractId": "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2",
+  "network": "mainnet",
+  "networkPassphrase": "Public Global Stellar Network ; September 2015",
+  "rpcOrigin": "https://soroban-rpc.mainnet.stellar.gateway.fm",
+  "instance": {
+    "checkedAtLedger": 66233253,
+    "liveUntilLedger": 67234828,
+    "remainingLedgers": 1001575,
+    "status": "live"
+  },
+  "coverage": {
+    "startLedger": 66227254,
+    "endLedger": 66233253,
+    "scannedThroughLedger": 66233253,
+    "ledgersScanned": 6000,
+    "transactionsFound": 0,
+    "transactionsDecoded": 0,
+    "transactionCap": 20,
+    "capHit": false,
+    "notes": []
+  },
+  "keys": [
+    {
+      "name": "[FeesEnabled]",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAtGZWVzRW5hYmxlZAA=",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 67234828,
+      "remainingLedgers": 1001575,
+      "status": "live"
+    },
+    {
+      "name": "[FeeTo]",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAVGZWVUbwAAAA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 67234828,
+      "remainingLedgers": 1001575,
+      "status": "live"
+    },
+    {
+      "name": "[FeeToSetter]",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAtGZWVUb1NldHRlcgA=",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 67234828,
+      "remainingLedgers": 1001575,
+      "status": "live"
+    },
+    {
+      "name": "[TotalPairs]",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAApUb3RhbFBhaXJzAAA=",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 67234828,
+      "remainingLedgers": 1001575,
+      "status": "live"
+    }
+  ],
+  "limitation": "Finds instance storage and keys touched by recent transactions that emitted events. Keys nobody has used in this window won't appear unless they are in instance storage or you supply them."
+}

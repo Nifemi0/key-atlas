@@ -11,6 +11,7 @@ import {
   StellarKeyError,
 } from "@soroban-key-auditor/stellar-adapter";
 import { CliUsageError, parseArgs } from "./args.js";
+import { runScanCommand } from "./scan.js";
 
 function formatIssues(kind: string, issues: ValidationIssue[]): string {
   return [
@@ -30,7 +31,9 @@ async function readJson(path: string): Promise<unknown> {
 }
 
 async function main(): Promise<number> {
-  const options = parseArgs(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  if (args[0] === "scan") return runScanCommand(args.slice(1));
+  const options = parseArgs(args);
   const manifestResult = validateManifest(await readJson(options.manifestPath));
   if (!manifestResult.ok) {
     throw new CliUsageError(formatIssues("Manifest", manifestResult.issues));

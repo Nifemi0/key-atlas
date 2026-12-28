@@ -1,7 +1,6 @@
 # Command-line audit
 
-The Phase 2 CLI performs a read-only audit. It never signs or submits a
-transaction.
+The CLI reads Stellar RPC for manifest audits and contract scans.
 
 ```bash
 npm run build
@@ -11,7 +10,7 @@ node apps/cli/dist/main.js audit \
   --rpc-url https://soroban-testnet.stellar.org \
   --start-ledger 6479158 \
   --end-ledger latest \
-  --out evidence/testnet/audit-report.json
+  --out outputs/key-atlas-live-audit.json
 ```
 
 Run the executable directly in CI when the exact exit code matters. The
@@ -35,3 +34,40 @@ Exit codes:
 The checked-in seeded example intentionally exits 3. `DormantPolicy` is known
 to the manifest but was never written, so the RPC correctly omits the ledger
 entry and the audit preserves that state as unknown/incomplete.
+
+## Scan a contract
+
+```sh
+node apps/cli/dist/main.js scan --contract CD25MNVTZDL4Y3XBCPCJXGXATV5WUHHOWMYFF4YBEGU5FCPGMYTVG5JY --network mainnet --lookback 6000 --max-transactions 20 --out outputs/blend-scan.json --manifest-out outputs/blend-manifest.json
+```
+
+Testnet is the default. Use `--rpc-url` to choose an HTTPS endpoint. The scanner
+checks the endpoint's network passphrase. The public Mainnet default supports
+cross-origin browser requests and may throttle or be unavailable.
+
+The scanner reads the live instance and looks for matching storage keys in
+the footprints of transactions that emitted contract events. The scanner
+requires no custom topics. It reports the range actually scanned and any RPC
+or cap limits it encountered. A live RPC can omit archived or missing
+entries, including the contract instance. Each live TTL is relative to the
+ledger returned with that entry. Instance storage fields share their
+instance's TTL.
+
+By default, the CLI requests 2,000 recent ledgers and decodes at most 30
+transactions. The accepted limits are 1–9,000 ledgers and 1–100 transactions.
+The scan also stops after 20 event pages and checks at most 500 distinct
+addressable keys. Supply additional keys using `--extra-keys-file`. Each line
+contains `persistent` or `temporary` followed by a base64 ScVal XDR or a
+literal such as `symbol:Admin`. Press Ctrl+C to cancel.
+
+Without `--out`, JSON goes to stdout and progress goes to stderr. Exit 0
+means the scan finished within its bounds. Exit 3 means some evidence was
+incomplete or a cap was reached. Exit 2 means invalid input or usage,
+exit 4 means startup failed, and exit 130 means canceled.
+
+`--manifest-out` exports individually addressable keys as informational
+entries with no keeper requirement. Review the keys and assign retention
+policies before use. Instance fields are excluded because they share the
+instance entry. Run the advanced audit with your own keeper inventory and
+compatible key events for undeclared-key findings. See the
+[captured Mainnet scans](../evidence/scans/README.md).

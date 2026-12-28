@@ -1,0 +1,102 @@
+{
+  "scanSchemaVersion": "1.0",
+  "generatedAt": "2026-12-28T11:35:22.657Z",
+  "contractId": "CD25MNVTZDL4Y3XBCPCJXGXATV5WUHHOWMYFF4YBEGU5FCPGMYTVG5JY",
+  "network": "mainnet",
+  "networkPassphrase": "Public Global Stellar Network ; September 2015",
+  "rpcOrigin": "https://soroban-rpc.mainnet.stellar.gateway.fm",
+  "instance": {
+    "checkedAtLedger": 66233253,
+    "liveUntilLedger": 66338352,
+    "remainingLedgers": 105099,
+    "status": "live"
+  },
+  "coverage": {
+    "startLedger": 66227254,
+    "endLedger": 66233253,
+    "scannedThroughLedger": 66227415,
+    "ledgersScanned": 162,
+    "transactionsFound": 51,
+    "transactionsDecoded": 20,
+    "transactionCap": 20,
+    "capHit": true,
+    "notes": [
+      "Transaction cap reached. Some discovered transactions were left undecoded, and later events may be unscanned."
+    ]
+  },
+  "keys": [
+    {
+      "name": "Allowance(Map (AAAAEQAAAAEAAAACAAAADwAA…))",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAlBbGxvd2FuY2UAAAAAAAARAAAAAQAAAAIAAAAPAAAABGZyb20AAAASAAAAAAAAAAAeLMCl4WZJ+VM/i9XEz0QqjQFEk3cP2Gx9zDvPtveY8AAAAA8AAAAHc3BlbmRlcgAAAAASAAAAASWAKVuRxt9LRPIo4NY3ntSn1gKsHcM0I51J6+YQZblG",
+      "durability": "temporary",
+      "source": "footprint",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66227258,
+        "transactionHash": "8a0afc3db3a73116f4ccfa8e25cda1f11117bf114e4a2bdc95901d7e54ecbffc"
+      },
+      "checkedAtLedger": 66233254,
+      "liveUntilLedger": 66300000,
+      "remainingLedgers": 66746
+    },
+    {
+      "name": "Allowance(Map (AAAAEQAAAAEAAAACAAAADwAA…))",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAlBbGxvd2FuY2UAAAAAAAARAAAAAQAAAAIAAAAPAAAABGZyb20AAAASAAAAAAAAAACM+LDDj+pPEMh6fjmo3CTUZVFdboNPDYhDDe1/Z3gm+AAAAA8AAAAHc3BlbmRlcgAAAAASAAAAASWAKVuRxt9LRPIo4NY3ntSn1gKsHcM0I51J6+YQZblG",
+      "durability": "temporary",
+      "source": "footprint",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66227260,
+        "transactionHash": "ca18b683c8b5dd178d408b76d79d8a0f3d72b8834d4a5268a3b3c3dadb952619"
+      },
+      "checkedAtLedger": 66233254,
+      "liveUntilLedger": 66300000,
+      "remainingLedgers": 66746
+    },
+    {
+      "name": "[Admin]",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 66338352,
+      "remainingLedgers": 105099,
+      "status": "live"
+    },
+    {
+      "name": "[AssetInfo]",
+      "keyScValXdr": "AAAAEAAAAAEAAAABAAAADwAAAAlBc3NldEluZm8AAAA=",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 66338352,
+      "remainingLedgers": 105099,
+      "status": "live"
+    },
+    {
+      "name": "METADATA",
+      "keyScValXdr": "AAAADwAAAAhNRVRBREFUQQ==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66233253,
+      "liveUntilLedger": 66338352,
+      "remainingLedgers": 105099,
+      "status": "live"
+    },
+    {
+      "name": "Balance(CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE)",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAdCYWxhbmNlAAAAABIAAAABJYApW5HG30tE8ijg1jee1KfWAqwdwzQjnUnr5hBluUY=",
+      "durability": "persistent",
+      "source": "footprint",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66227260,
+        "transactionHash": "ca18b683c8b5dd178d408b76d79d8a0f3d72b8834d4a5268a3b3c3dadb952619"
+      },
+      "checkedAtLedger": 66233254,
+      "liveUntilLedger": 66772487,
+      "remainingLedgers": 539233
+    }
+  ],
+  "limitation": "Finds instance storage and keys touched by recent transactions that emitted events. Keys nobody has used in this window won't appear unless they are in instance storage or you supply them."
+}

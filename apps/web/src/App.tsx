@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
+import { Networks } from "@stellar/stellar-sdk/base";
 import {
   validateKeeperInventory,
   validateManifest,
@@ -10,6 +11,7 @@ import {
 import { EventHistoryExpiredError, runLiveAudit } from "@soroban-key-auditor/stellar-adapter";
 import { DEMO_CONTRACT_URL, DEMO_RPC, DEMO_START_LEDGER, demoKeeperText, demoManifestText, loadRecordedAudit } from "./demo";
 import { filterResults, isActionable, isHealthy, isIncomplete, summarize, type ResultFilter } from "./model";
+import ScanConsole from "./ScanConsole";
 
 type AuditState = "ready" | "running" | "complete" | "error";
 
@@ -219,6 +221,16 @@ export default function App() {
   const summary = useMemo(() => report ? summarize(report) : null, [report]);
   const visibleResults = useMemo(() => report ? filterResults(report.keyResults, filter) : [], [report, filter]);
   const manifestCount = useMemo(() => entryCount(manifestText), [manifestText]);
+  const auditNetwork = useMemo(() => {
+    try {
+      const network = JSON.parse(manifestText)?.networkPassphrase;
+      if (network === Networks.PUBLIC) return "Stellar Mainnet";
+      if (network === Networks.TESTNET) return "Stellar Testnet";
+    } catch {
+      // Invalid JSON will be reported when the audit is run.
+    }
+    return "Network from manifest";
+  }, [manifestText]);
   const keeperCount = useMemo(() => entryCount(keeperText), [keeperText]);
   const rangeLabel = useMemo(() => {
     if (endLedger.trim().toLowerCase() === "latest") return "through latest";
@@ -286,14 +298,15 @@ export default function App() {
       <header className="site-header">
         <a className="brand" href="#top" aria-label="Key Atlas home"><span className="brand-mark"><i /><i /><i /></span><span>KEY ATLAS</span></a>
         <nav aria-label="Main"><a href="#how-it-works">How it works</a><a href="#results">Evidence report</a></nav>
-        <a className="header-cta" href="#configure">Open console <ArrowIcon /></a>
+        <a className="header-cta" href="#configure">Advanced audit <ArrowIcon /></a>
       </header>
 
       <main>
+        <ScanConsole />
         <section className="hero">
           <div className="hero-copy">
             <span className="section-label">Soroban storage audits</span>
-            <h1>Which keys is your keeper missing?</h1>
+            <h2>Which keys is your keeper missing?</h2>
           </div>
           <figure className="storage-atlas">
             <img src={`${import.meta.env.BASE_URL}assets/storage-index-fan-hero.webp`} width="1536" height="1024" fetchPriority="high" alt="A circular index of paper tabs with one open slot" />
@@ -349,7 +362,7 @@ export default function App() {
             <button className="secondary-button demo-reset" type="button" onClick={viewRecordedAudit} disabled={state === "running"}>View recorded audit</button>
           </div>
           <div className="console-card">
-            <div className="console-card-head"><div><span>AUDIT CONFIGURATION</span><strong>Stellar Testnet</strong></div><span className="connection-state">Read-only</span></div>
+            <div className="console-card-head"><div><span>AUDIT CONFIGURATION</span><strong>{auditNetwork}</strong></div><span className="connection-state">Read-only</span></div>
             <div className="network-fields">
               <label><span>RPC endpoint</span><input value={rpcUrl} onChange={(event) => setRpcUrl(event.target.value)} /></label>
               <label><span>Start ledger</span><input inputMode="numeric" value={startLedger} onChange={(event) => setStartLedger(event.target.value)} /></label>

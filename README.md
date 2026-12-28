@@ -14,7 +14,7 @@ Requirements: Node.js 22 or newer and npm. Run from the repository root:
 npm ci && npm run demo
 ```
 
-Open the URL printed by Vite, choose **Open audit console**, then **Run storage audit**. Use **Restore demo inputs** if you previously edited the configuration.
+Open the URL printed by Vite. **Scan any contract** accepts a Testnet or Mainnet contract ID and reports instance storage and keys found through recent event-emitting transactions. For the seeded Testnet example, choose **Advanced audit**, then **Run storage audit**. Use **Restore demo inputs** if you previously edited the configuration.
 
 1. Inspect **Config**, which is declared critical and deliberately omitted from the keeper inventory.
 2. Inspect the **observed key** emitted by the demo contract for `Balance(admin)`, which is outside the manifest.
@@ -43,6 +43,7 @@ The static site builds into `apps/web/dist`. Build from the repository root so n
 ## What's finished and what isn't
 
 - The read-only web console and CLI compare expected keys with a supplied keeper inventory and check live TTLs for known keys. The console also opens the recorded Testnet audit and exports JSON.
+- The browser and CLI scanner read live instance storage and bounded transaction footprints. It can miss keys when transactions did not emit events, when RPC history is unavailable, or when the scan reaches its limits. See the [three captured Mainnet scans](evidence/scans/README.md).
 - Finding undeclared keys in a manifest audit requires a contract or adapter to emit the supported versioned key events in the selected ledger range. The manifest audit cannot enumerate all storage, and missing events cannot establish whether a key exists.
 - Keeper inventory membership describes intended coverage. The audit does not verify renewals. Unavailable entries, incomplete history, and RPC failures remain explicit.
 
