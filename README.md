@@ -26,7 +26,8 @@ The illustrated findings on the landing page describe the seeded example. The co
 ## Stellar deployment
 
 - Network: Stellar Testnet
-- Contract: [CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7](https://lab.stellar.org/r/testnet/contract/CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7)
+- Contract: [CCM3MFCDKXAV67YEWH3BAD3EDXCLT74ZPLWY6SQFZIBD6XGVA6BIL3A3](https://lab.stellar.org/r/testnet/contract/CCM3MFCDKXAV67YEWH3BAD3EDXCLT74ZPLWY6SQFZIBD6XGVA6BIL3A3)
+- Seeded audit start: ledger 6,479,158
 - [Deployment transaction hashes and seed transactions](evidence/testnet/deployment.json)
 
 ## CLI, tests, and web deployment

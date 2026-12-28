@@ -8,7 +8,7 @@ import {
   type ValidationIssue,
 } from "@soroban-key-auditor/audit-core";
 import { runLiveAudit } from "@soroban-key-auditor/stellar-adapter";
-import { DEMO_RPC, DEMO_START_LEDGER, demoKeeperText, demoManifestText } from "./demo";
+import { DEMO_CONTRACT_URL, DEMO_RPC, DEMO_START_LEDGER, demoKeeperText, demoManifestText } from "./demo";
 import { filterResults, isActionable, isHealthy, isIncomplete, summarize, type ResultFilter } from "./model";
 
 type AuditState = "ready" | "running" | "complete" | "error";
@@ -360,7 +360,7 @@ export default function App() {
           ) : (
             <>
               <div className="results-header">
-                <div><span className="section-label">Audit evidence</span><h2>{summary?.actionable ? `${summary.actionable} key${summary.actionable === 1 ? "" : "s"} need attention.` : "No configured drift found."}</h2><p>Checked at ledger {report.source?.checkedAtLedger.toLocaleString() ?? "unknown"} · Protocol {report.source?.protocolVersion ?? "unknown"} · {report.coverage.status} event coverage</p></div>
+                <div><span className="section-label">Audit evidence</span><h2>{summary?.actionable ? `${summary.actionable} ${summary.actionable === 1 ? "key needs" : "keys need"} attention.` : "No configured drift found."}</h2><p>Checked at ledger {report.source?.checkedAtLedger.toLocaleString() ?? "unknown"} · Protocol {report.source?.protocolVersion ?? "unknown"} · {report.coverage.status} event coverage</p></div>
                 <button className="secondary-button export" type="button" onClick={exportReport}><DownloadIcon /> Export JSON report</button>
               </div>
               <div className="summary-grid">
@@ -386,7 +386,7 @@ export default function App() {
         </div>
       </main>
 
-      <footer><div className="brand footer-brand"><span className="brand-mark"><i /><i /><i /></span><span>KEY ATLAS</span></div><p>Soroban storage-key inventory and drift evidence.</p><div><a href="https://lab.stellar.org/r/testnet/contract/CCMN7BHHJFADDRGQF6OK4IEO32QKIUZFHVFTPPZJW4H6SXTWKNQTZ2X7" target="_blank" rel="noreferrer">Testnet contract</a><a href="#top">Back to top</a></div></footer>
+      <footer><div className="brand footer-brand"><span className="brand-mark"><i /><i /><i /></span><span>KEY ATLAS</span></div><p>Soroban storage-key inventory and drift evidence.</p><div><a href={DEMO_CONTRACT_URL} target="_blank" rel="noreferrer">Testnet contract</a><a href="#top">Back to top</a></div></footer>
     </div>
   );
 }

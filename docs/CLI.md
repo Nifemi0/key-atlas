@@ -9,7 +9,7 @@ node apps/cli/dist/main.js audit \
   --manifest fixtures/testnet/manifest.json \
   --keeper fixtures/testnet/keeper-inventory.json \
   --rpc-url https://soroban-testnet.stellar.org \
-  --start-ledger 6351628 \
+  --start-ledger 6479158 \
   --end-ledger latest \
   --out evidence/testnet/audit-report.json
 ```
