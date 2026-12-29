@@ -24,6 +24,27 @@ hashes in the reports identify the envelopes that exposed the footprint keys.
 Empty event results describe only the selected window and event filter. The
 scanner uses no keeper inventory or retention policies.
 
+## Blend Backstop v2.1 renewal
+
+The [unedited Mainnet CLI report](backstop-renewal-2026-12-29.json) was captured
+at `2026-12-29T10:33:08.603Z` using the public Gateway.fm Stellar RPC.
+`BEmisData` has a `lastRenewal` at ledger 66,245,016 with a change from
+67,016,322 to 67,039,896, an extension of 23,574 ledgers.
+[Backstop transaction](https://stellar.expert/explorer/public/tx/60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601)
+
+The capture used these exact PowerShell commands from the repository root.
+Use a different `--out` path when reproducing the scan to preserve this report.
+
+```powershell
+$txFile = Join-Path ([System.IO.Path]::GetTempPath()) ('key-atlas-backstop-' + [guid]::NewGuid().ToString('N') + '.txt')
+Set-Content -LiteralPath $txFile -Value '60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601'
+node apps/cli/dist/main.js scan --network mainnet --contract CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ --lookback 1 --transactions-file $txFile --out evidence/scans/backstop-renewal-2026-12-29.json
+```
+
+The public RPC keeps about seven days of transaction history. This live lookup
+is expected to stop working around January 5, 2027, depending on ledger cadence.
+[Stellar RPC retention](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getTransaction)
+
 The RPC behavior follows Stellar's
 [`getHealth`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getHealth),
 [`getEvents`](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents),

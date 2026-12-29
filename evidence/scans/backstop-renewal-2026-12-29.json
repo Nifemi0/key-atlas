@@ -1,0 +1,176 @@
+{
+  "scanSchemaVersion": "1.0",
+  "generatedAt": "2026-12-29T10:33:08.603Z",
+  "contractId": "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ",
+  "network": "mainnet",
+  "networkPassphrase": "Public Global Stellar Network ; September 2015",
+  "rpcOrigin": "https://soroban-rpc.mainnet.stellar.gateway.fm",
+  "instance": {
+    "checkedAtLedger": 66249784,
+    "liveUntilLedger": 66772490,
+    "remainingLedgers": 522706,
+    "status": "live"
+  },
+  "suppliedTransactions": [
+    {
+      "hash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601",
+      "status": "inspected",
+      "detail": "3 matched TTL changes.",
+      "ledger": 66245016
+    }
+  ],
+  "coverage": {
+    "startLedger": 66249784,
+    "endLedger": 66249784,
+    "scannedThroughLedger": 66249784,
+    "scannedFromLedger": 66249784,
+    "ledgersScanned": 1,
+    "transactionsFound": 0,
+    "transactionsDecoded": 0,
+    "transactionCap": 30,
+    "capHit": false,
+    "notes": []
+  },
+  "keys": [
+    {
+      "name": "BLNDTkn",
+      "keyScValXdr": "AAAADwAAAAdCTE5EVGtuAA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66249784,
+      "liveUntilLedger": 66772490,
+      "remainingLedgers": 522706,
+      "status": "live"
+    },
+    {
+      "name": "BToken",
+      "keyScValXdr": "AAAADwAAAAZCVG9rZW4AAA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66249784,
+      "liveUntilLedger": 66772490,
+      "remainingLedgers": 522706,
+      "status": "live"
+    },
+    {
+      "name": "Emitter",
+      "keyScValXdr": "AAAADwAAAAdFbWl0dGVyAA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66249784,
+      "liveUntilLedger": 66772490,
+      "remainingLedgers": 522706,
+      "status": "live"
+    },
+    {
+      "name": "PoolFact",
+      "keyScValXdr": "AAAADwAAAAhQb29sRmFjdA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66249784,
+      "liveUntilLedger": 66772490,
+      "remainingLedgers": 522706,
+      "status": "live"
+    },
+    {
+      "name": "USDCTkn",
+      "keyScValXdr": "AAAADwAAAAdVU0RDVGtuAA==",
+      "durability": "instance",
+      "source": "instance",
+      "checkedAtLedger": 66249784,
+      "liveUntilLedger": 66772490,
+      "remainingLedgers": 522706,
+      "status": "live"
+    },
+    {
+      "name": "PoolBalance(CBAKAZ…QWAO)",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAtQb29sQmFsYW5jZQAAAAASAAAAAUCgZoRIQFBoYjBjLVlJnsrUMSE8yr/4GP3YCpENg1qI",
+      "durability": "persistent",
+      "source": "supplied-transaction",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66245016,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601"
+      },
+      "checkedAtLedger": 66249785,
+      "liveUntilLedger": 67030905,
+      "remainingLedgers": 781120
+    },
+    {
+      "name": "BEmisData(CBAKAZ…QWAO)",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAlCRW1pc0RhdGEAAAAAAAASAAAAAUCgZoRIQFBoYjBjLVlJnsrUMSE8yr/4GP3YCpENg1qI",
+      "durability": "persistent",
+      "source": "supplied-transaction",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66245016,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601"
+      },
+      "lastRenewal": {
+        "ledger": 66245016,
+        "applicationOrder": 97,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601",
+        "source": "supplied-transaction",
+        "kind": "renewed",
+        "oldLiveUntilLedger": 67016322,
+        "newLiveUntilLedger": 67039896,
+        "sourceAccount": "GAVR4ZXRXGNRCPGEIKEG6CRSMNTNDCVDJELXFMU5TQ6YONPOJIP7O6MU",
+        "operationIndex": 0
+      },
+      "checkedAtLedger": 66249785,
+      "liveUntilLedger": 67039896,
+      "remainingLedgers": 790111
+    },
+    {
+      "name": "UEmisData({ pool: CBAKAZ…QWAO, user: GAVR4Z…O6MU })",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAlVRW1pc0RhdGEAAAAAAAARAAAAAQAAAAIAAAAPAAAABHBvb2wAAAASAAAAAUCgZoRIQFBoYjBjLVlJnsrUMSE8yr/4GP3YCpENg1qIAAAADwAAAAR1c2VyAAAAEgAAAAAAAAAAKx5m8bmbETzEQohvCjJjZtGKo0kXcrKdnD2HNe5KH/c=",
+      "durability": "persistent",
+      "source": "supplied-transaction",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66245016,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601"
+      },
+      "lastRenewal": {
+        "ledger": 66245016,
+        "applicationOrder": 97,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601",
+        "source": "supplied-transaction",
+        "kind": "created",
+        "oldLiveUntilLedger": null,
+        "newLiveUntilLedger": 68318615,
+        "sourceAccount": "GAVR4ZXRXGNRCPGEIKEG6CRSMNTNDCVDJELXFMU5TQ6YONPOJIP7O6MU",
+        "operationIndex": 0
+      },
+      "checkedAtLedger": 66249785,
+      "liveUntilLedger": 68318615,
+      "remainingLedgers": 2068830
+    },
+    {
+      "name": "UserBalance({ pool: CBAKAZ…QWAO, user: GAVR4Z…O6MU })",
+      "keyScValXdr": "AAAAEAAAAAEAAAACAAAADwAAAAtVc2VyQmFsYW5jZQAAAAARAAAAAQAAAAIAAAAPAAAABHBvb2wAAAASAAAAAUCgZoRIQFBoYjBjLVlJnsrUMSE8yr/4GP3YCpENg1qIAAAADwAAAAR1c2VyAAAAEgAAAAAAAAAAKx5m8bmbETzEQohvCjJjZtGKo0kXcrKdnD2HNe5KH/c=",
+      "durability": "persistent",
+      "source": "supplied-transaction",
+      "status": "live",
+      "lastSeen": {
+        "ledger": 66245016,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601"
+      },
+      "lastRenewal": {
+        "ledger": 66245016,
+        "applicationOrder": 97,
+        "transactionHash": "60d56502e94bd1381a50d6f8d69dd4adf7009acf66e5d4e6d341d764926b3601",
+        "source": "supplied-transaction",
+        "kind": "created",
+        "oldLiveUntilLedger": null,
+        "newLiveUntilLedger": 68318615,
+        "sourceAccount": "GAVR4ZXRXGNRCPGEIKEG6CRSMNTNDCVDJELXFMU5TQ6YONPOJIP7O6MU",
+        "operationIndex": 0
+      },
+      "checkedAtLedger": 66249785,
+      "liveUntilLedger": 68318615,
+      "remainingLedgers": 2068830
+    }
+  ],
+  "limitation": "Finds instance storage and keys touched by recent transactions that emitted events. Keys nobody has used in this window won't appear unless they are in instance storage or you supply them."
+}
