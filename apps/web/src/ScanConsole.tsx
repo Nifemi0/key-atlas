@@ -3,7 +3,7 @@ import {
   SCAN_LIMITATION, daysToLedgers, scanToManifest, summarizeScan,
   type ContractScanReport, type ScanKey, type ScanLookback, type ScanNetwork,
 } from "@soroban-key-auditor/audit-core";
-import { SCAN_ENDPOINTS, scanContract, STORAGE_KEY_EVENT_SCHEMA } from "@soroban-key-auditor/stellar-adapter";
+import { SCAN_ENDPOINTS, scanContract, scanErrorMessage, STORAGE_KEY_EVENT_SCHEMA } from "@soroban-key-auditor/stellar-adapter";
 
 const STATUS: Record<ScanKey["status"], string> = {
   live: "Live",
@@ -13,10 +13,11 @@ const STATUS: Record<ScanKey["status"], string> = {
 };
 
 const NETWORK_NAME = { mainnet: "Mainnet", testnet: "Testnet" } as const;
+const WEB_TRANSACTION_CAP = 50;
 const EXAMPLES = [
   ["Blend Backstop v2.1", "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ"],
-  ["Blend Emitter", "CCOQM6S7ICIUWA225O5PSJWUBEMXGFSSW2PQFO6FP4DQEKMS5DASRGRR"],
-  ["Soroswap Factory", "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2"],
+  ["Blend Token", "CD25MNVTZDL4Y3XBCPCJXGXATV5WUHHOWMYFF4YBEGU5FCPGMYTVG5JY"],
+  ["Comet v1.1", "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE"],
 ] as const;
 const WINDOWS = [
   ["About 12 hours", daysToLedgers(0.5)],
@@ -154,7 +155,7 @@ export default function ScanConsole() {
     try {
       const result = await scanContract({
         contractId: id.trim(), network: chain, rpcUrl: endpoint.trim(),
-        extraKeys: suppliedKeys, lookback, signal: abort.signal,
+        extraKeys: suppliedKeys, lookback, transactionCap: WEB_TRANSACTION_CAP, signal: abort.signal,
         onProgress: (label) => { if (!abort.signal.aborted) setProgress(label); },
       });
       if (!abort.signal.aborted) {
@@ -164,7 +165,7 @@ export default function ScanConsole() {
       setProgress(abort.signal.aborted ? "Scan canceled." : "Scan finished.");
     } catch (cause) {
       setProgress(abort.signal.aborted ? "Scan canceled." : "");
-      if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
+      if (!abort.signal.aborted) setError(scanErrorMessage(cause));
     } finally {
       controller.current = null;
       setRunning(false);

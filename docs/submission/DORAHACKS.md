@@ -1,17 +1,17 @@
 # Key Atlas submission draft
 
-Key Atlas is a read-only Soroban storage-key inventory auditor for contract developers and keeper operators. It compares a versioned expected-key manifest, compatible Testnet events, and a separately supplied keeper inventory. It flags drift and reports remaining TTL for known keys when live evidence is available.
+Key Atlas is a read-only Soroban storage scanner for contract developers and keeper operators. Paste a Mainnet or Testnet contract ID to inspect its instance storage and discover keys in recent event-emitting transaction footprints. Results show remaining TTL, the ledger range actually scanned, and the transactions that exposed those keys. The scanner covers instance storage and sampled footprints. Unused keys and transactions without events can be missed.
 
-The seeded Testnet audit shows a critical Config key omitted from the keeper inventory, a Balance key seen in events but absent from the manifest, and a declared DormantPolicy key with unknown live state. Developers get per-key evidence, recommended next steps, and a JSON report. The CLI runs the same audit with exit codes suitable for CI.
+The advanced audit compares a versioned manifest, compatible contract events, and a supplied keeper inventory. The seeded Testnet example shows a critical Config key omitted from the inventory, a Balance key seen in events but absent from the manifest, and a declared DormantPolicy key with unknown live state. The CLI supports both scanner and audit, with JSON output and documented exit codes.
 
 The [README](../../README.md) has a quickstart, the deployed Testnet contract, and transaction evidence. The [captured audit report](../../evidence/testnet/audit-report.json) documents the seeded run.
 
 ## Demo walkthrough
 
-1. Open the hosted page and show how the manifest, events, and keeper inventory feed the audit.
-2. Open the audit console, show the seeded sources, and run the live Testnet audit.
-3. Open Config and point to the required retention policy and the missing keeper entry. Show the undeclared observed key and the explicit unknown state for DormantPolicy.
-4. Export the JSON report and point reviewers to the CLI instructions for CI.
+1. Open the hosted scanner and run Blend Backstop v2.1. The three example IDs come from [Blend's published Mainnet deployments](https://github.com/blend-capital/docs-v2/blob/main/mainnet-deployments.md#v21-mainnet-smart-contract-addresses).
+2. Check the shared instance TTL and a persistent key. Expand a key to see its full XDR and follow its transaction link.
+3. Change the event window, compare the actual scanned range and transaction count, and export a manifest to start an advanced audit.
+4. Open **Advanced audit** and run the seeded Testnet audit or choose **View recorded audit** if the Testnet history has aged out. Inspect the Config finding and export the JSON report.
 
 ## Submission links
 

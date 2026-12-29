@@ -57,7 +57,9 @@ instance's TTL.
 By default, the CLI requests 2,000 recent ledgers and decodes at most 30
 transactions. Pass a positive ledger count or `--lookback retained` to request
 the full history held by the RPC. The scanner divides the effective window
-into queries of at most 9,000 ledgers and reports the fully scanned range.
+into queries of at most 8,640 ledgers, newest chunk first. It selects the
+newest transactions from fully scanned chunks up to the cap and reports the
+fully scanned ledger range.
 The transaction cap can be 1–100. The scan also caps cursor requests at 20
 and checks at most 500 distinct
 addressable keys. Supply additional keys using `--extra-keys-file`. Each line

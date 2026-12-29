@@ -2,7 +2,7 @@ import { Address, Contract, Networks, scValToNative, StrKey } from "@stellar/ste
 import { rpc } from "@stellar/stellar-sdk";
 import { ScVal, TransactionEnvelope, type LedgerKey } from "@stellar/stellar-sdk/xdr";
 import {
-  SCAN_LIMITATION, scanTtl, sortScannedKeys, type ContractScanReport,
+  SCAN_LIMITATION, daysToLedgers, scanTtl, sortScannedKeys, type ContractScanReport,
   type Durability, type ScanKey, type ScanLookback, type ScanNetwork,
 } from "@soroban-key-auditor/audit-core";
 import { createRpcServer, sanitizedRpcOrigin, type RpcLike } from "./rpc.js";
@@ -12,9 +12,9 @@ export const SCAN_ENDPOINTS: Record<ScanNetwork, string> = {
   testnet: "https://soroban-testnet.stellar.org",
   mainnet: "https://soroban-rpc.mainnet.stellar.gateway.fm",
 };
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 200;
 const CURSOR_PAGE_CAP = 20;
-const RANGE_CHUNK = 9_000;
+const RANGE_CHUNK = daysToLedgers(0.5);
 const TRANSACTION_CONCURRENCY = 3;
 const ENTRY_BATCH = 50;
 const KEY_CAP = 500;
@@ -43,8 +43,15 @@ function cancellable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-function message(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+export function scanErrorMessage(error: unknown) {
+  if (error && typeof error === "object") {
+    const rpcError = error as { message?: unknown; code?: unknown; status?: unknown; response?: { status?: unknown } };
+    const status = rpcError.status ?? rpcError.response?.status;
+    const code = status === 429 || status === "429" ? status : rpcError.code ?? status;
+    const detail = typeof rpcError.message === "string" ? rpcError.message : "RPC request failed";
+    return typeof code === "number" || typeof code === "string" ? `${detail} (code ${code})` : detail;
+  }
+  return String(error);
 }
 
 export function describeKey(key: ScVal, depth = 0): string {
@@ -170,7 +177,8 @@ export async function scanContract(
         return await cancellable(send(), signal);
       } catch (error) {
         signal?.throwIfAborted();
-        if (!/\b429\b|too many requests|rate.limit/i.test(message(error)) || attempt >= 2) throw error;
+        if (!/\b429\b|too many requests|rate.limit/i.test(scanErrorMessage(error)) || attempt >= 2) throw error;
+        onProgress?.("RPC rate limit reached. Retrying…");
         retryAfter = Math.max(retryAfter, Date.now() + 600 * 2 ** attempt);
       }
     }
@@ -200,7 +208,7 @@ export async function scanContract(
     }
   } catch (error) {
     signal?.throwIfAborted();
-    instance = { status: "unknown", reason: `Instance read failed: ${message(error)}` };
+    instance = { status: "unknown", reason: `Instance read failed: ${scanErrorMessage(error)}` };
   }
 
   let alternateNetwork: ContractScanReport["alternateNetwork"];
@@ -223,86 +231,100 @@ export async function scanContract(
     }
   }
 
-  const transactions = new Map<string, number>();
+  const transactions = new Map<string, { ledger: number; transactionIndex: number }>();
   const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [contractId] }];
-  let scannedFromLedger = startLedger;
-  let scannedThroughLedger = startLedger - 1;
+  let scannedFromLedger: number | undefined;
   let capHit = false;
   let cursorPages = 0;
-  let refreshedRetention = false;
+  let oldestLedger = startLedger;
+  let retriesAtBoundary = 0;
+  let chunkSize = RANGE_CHUNK;
   try {
-    for (let chunkStart = startLedger; !alternateNetwork && chunkStart <= endLedger && !capHit;) {
-      const chunkEnd = Math.min(chunkStart + RANGE_CHUNK, endLedger + 1);
+    for (let chunkEnd = endLedger + 1; !alternateNetwork && chunkEnd > oldestLedger && !capHit;) {
+      const chunkStart = Math.max(oldestLedger, chunkEnd - chunkSize);
+      const chunkTransactions = new Map<string, { ledger: number; transactionIndex: number }>();
+      let chunkEventsWithoutHash = 0;
+      let pagesInChunk = 0;
+      let narrowed = false;
       let cursor: string | undefined;
       const seenCursors = new Set<string>();
-      for (;;) {
-        onProgress?.(`Scanning ledgers ${chunkStart.toLocaleString()}–${(chunkEnd - 1).toLocaleString()} · ${transactions.size} transactions found`);
-        let response;
-        try {
-          response = await request(() => server.getEvents(cursor
+      try {
+        for (;;) {
+          onProgress?.(`Scanning ledgers ${chunkStart.toLocaleString()}–${(chunkEnd - 1).toLocaleString()} · ${transactions.size + chunkTransactions.size} transactions found`);
+          const response = await request(() => server.getEvents(cursor
             ? { cursor, filters, limit: PAGE_SIZE }
             : { startLedger: chunkStart, endLedger: chunkEnd, filters, limit: PAGE_SIZE }));
-        } catch (error) {
-          // The RPC can evict a ledger between the initial health check and first query.
-          if (cursor || chunkStart !== startLedger || refreshedRetention) throw error;
-          const latestHealth = await request(() => server.getHealth());
-          if (latestHealth.oldestLedger <= chunkStart || latestHealth.oldestLedger > endLedger) throw error;
-          refreshedRetention = true;
-          chunkStart = latestHealth.oldestLedger;
-          scannedFromLedger = chunkStart;
-          scannedThroughLedger = chunkStart - 1;
-          notes.push("The oldest ledgers expired during setup. The scan starts at the updated RPC retention boundary.");
-          break;
+          for (const event of response.events) {
+            if (event.ledger < chunkStart || event.ledger >= chunkEnd) continue;
+            if (event.txHash) chunkTransactions.set(event.txHash, {
+              ledger: event.ledger, transactionIndex: event.transactionIndex,
+            });
+            else chunkEventsWithoutHash++;
+          }
+          if (!response.events.length || response.events.some((event) => event.ledger >= chunkEnd)) break;
+          pagesInChunk++;
+          if (chunkEnd - chunkStart > 1 && response.events.length === PAGE_SIZE &&
+              (transactions.size + chunkTransactions.size >= transactionCap || pagesInChunk >= 3)) {
+            // A full ascending page can hide newer transactions. Try just the
+            // newest half first; the older half is queried only if needed.
+            chunkSize = Math.ceil((chunkEnd - chunkStart) / 2);
+            narrowed = true;
+            break;
+          }
+          if (cursorPages >= CURSOR_PAGE_CAP) {
+            capHit = true;
+            notes.push("Event pagination cap reached. The unfinished chunk was excluded so older transactions cannot displace newer ones.");
+            break;
+          }
+          if (!response.cursor || seenCursors.has(response.cursor)) throw new Error("RPC did not advance its event cursor.");
+          seenCursors.add(response.cursor);
+          cursor = response.cursor;
+          cursorPages++;
         }
-        const inRange = response.events.filter((event) => event.ledger >= chunkStart && event.ledger < chunkEnd);
-        const lastEvent = inRange.at(-1);
-        if (lastEvent) scannedThroughLedger = Math.max(scannedThroughLedger, lastEvent.ledger - 1);
-        for (const event of inRange) {
-          if (event.txHash) transactions.set(event.txHash, event.ledger);
-          else eventsWithoutHash++;
-        }
-        if (transactions.size > transactionCap) {
-          capHit = true;
-          notes.push("Transaction cap reached. Some discovered transactions were left undecoded, and later events may be unscanned.");
-          break;
-        }
-        if (!response.events.length || response.events.some((event) => event.ledger >= chunkEnd)) {
-          scannedThroughLedger = chunkEnd - 1;
-          chunkStart = chunkEnd;
-          break;
-        }
-        if (cursorPages >= CURSOR_PAGE_CAP) {
-          capHit = true;
-          notes.push("Event pagination cap reached before the full window could be scanned.");
-          break;
-        }
-        if (!response.cursor || seenCursors.has(response.cursor)) throw new Error("RPC did not advance its event cursor.");
-        seenCursors.add(response.cursor);
-        cursor = response.cursor;
-        cursorPages++;
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (retriesAtBoundary >= 2 || !/ledger range|outside .*retention|out of range|oldest ledger/i.test(scanErrorMessage(error))) throw error;
+        const latestHealth = await request(() => server.getHealth());
+        if (latestHealth.oldestLedger <= chunkStart) throw error;
+        retriesAtBoundary++;
+        oldestLedger = latestHealth.oldestLedger;
+        notes.push(`Oldest ledgers expired during the scan. RPC retention now starts at ledger ${oldestLedger.toLocaleString()}.`);
+        continue;
+      }
+      if (capHit) break;
+      if (narrowed) continue;
+      scannedFromLedger = chunkStart;
+      eventsWithoutHash += chunkEventsWithoutHash;
+      for (const [hash, position] of chunkTransactions) transactions.set(hash, position);
+      chunkEnd = chunkStart;
+      if (transactions.size > transactionCap || (transactions.size === transactionCap && chunkEnd > oldestLedger)) {
+        capHit = true;
+        notes.push("Transaction cap reached. The most recent transactions in the scanned range were selected for decoding. Older transactions may be undecoded or outside the scanned range.");
       }
     }
   } catch (error) {
     signal?.throwIfAborted();
-    notes.push(`Event history incomplete: ${message(error)}`);
+    notes.push(`Event history incomplete: ${scanErrorMessage(error)}`);
   }
   if (eventsWithoutHash) notes.push(`${eventsWithoutHash} events had no transaction hash.`);
 
   const targets = new Map<string, { key: LedgerKey; lastSeen?: ScanKey["lastSeen"] }>();
   if (!alternateNetwork) for (const key of extras) targets.set(key.toXdr("base64"), { key });
-  const selected = [...transactions].slice(0, transactionCap);
+  const selected = [...transactions]
+    .sort(([, a], [, b]) => b.ledger - a.ledger || b.transactionIndex - a.transactionIndex)
+    .slice(0, transactionCap);
   let transactionsDecoded = 0;
   let keyCapHit = false;
   let finished = 0;
   for (let offset = 0; offset < selected.length; offset += TRANSACTION_CONCURRENCY) {
-    const group = await Promise.all(selected.slice(offset, offset + TRANSACTION_CONCURRENCY).map(async ([hash, ledger]) => {
+    const group = await Promise.all(selected.slice(offset, offset + TRANSACTION_CONCURRENCY).map(async ([hash, { ledger }]) => {
       try {
         const tx = await request(() => server.getTransaction(hash));
         if (tx.status === "NOT_FOUND") throw new Error("Transaction is outside this RPC's accessible history.");
         return { hash, ledger: tx.ledger ?? ledger, keys: footprintKeys(tx.envelopeXdr, contract) };
       } catch (error) {
         signal?.throwIfAborted();
-        notes.push(`Transaction ${hash} could not be decoded: ${message(error)}`);
+        notes.push(`Transaction ${hash} could not be decoded: ${scanErrorMessage(error)}`);
         return undefined;
       } finally {
         onProgress?.(`Decoding transactions · ${++finished}/${selected.length}`);
@@ -319,7 +341,7 @@ export async function scanContract(
           keyCapHit = true;
           continue;
         }
-        if (!prior?.lastSeen || item.ledger >= prior.lastSeen.ledger) {
+        if (!prior?.lastSeen || item.ledger > prior.lastSeen.ledger) {
           targets.set(ref, { key, lastSeen: { ledger: item.ledger, transactionHash: item.hash } });
         }
       }
@@ -347,7 +369,7 @@ export async function scanContract(
       }
     } catch (error) {
       signal?.throwIfAborted();
-      keys.push(...pending.map((row) => ({ ...row, reason: `TTL read failed: ${message(error)}` })));
+      keys.push(...pending.map((row) => ({ ...row, reason: `TTL read failed: ${scanErrorMessage(error)}` })));
     }
   }
   if (keys.some((key) => key.status === "unknown")) notes.push("Some key TTLs could not be verified.");
@@ -357,9 +379,9 @@ export async function scanContract(
     ...(alternateNetwork ? { alternateNetwork } : {}),
     ...(alternateNetworkCheckFailed ? { alternateNetworkCheckFailed } : {}),
     coverage: {
-      startLedger, endLedger, scannedThroughLedger,
-      ...(scannedThroughLedger >= scannedFromLedger ? { scannedFromLedger } : {}),
-      ledgersScanned: scannedThroughLedger - scannedFromLedger + 1,
+      startLedger, endLedger, scannedThroughLedger: scannedFromLedger === undefined ? startLedger - 1 : endLedger,
+      ...(scannedFromLedger === undefined ? {} : { scannedFromLedger }),
+      ledgersScanned: scannedFromLedger === undefined ? 0 : endLedger - scannedFromLedger + 1,
       transactionsFound: transactions.size, transactionsDecoded, transactionCap, capHit, notes,
     },
     keys: keys.sort(sortScannedKeys),

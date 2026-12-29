@@ -22,10 +22,10 @@ const identity = {
 const persistent = buildContractDataLedgerKey({ ...identity, durability: "persistent" });
 const temporary = buildContractDataLedgerKey({ ...identity, durability: "temporary" });
 
-function fixtureTransaction() {
+function fixtureTransaction(key = persistent) {
   const data = new SorobanDataBuilder()
-    .setReadOnly([persistent, contract.getFootprint()])
-    .setReadWrite([persistent, temporary, buildContractDataLedgerKey({
+    .setReadOnly([key, contract.getFootprint()])
+    .setReadWrite([key, temporary, buildContractDataLedgerKey({
       ...identity, contractId: otherContract, durability: "persistent",
     })]).build();
   return new TransactionBuilder(new Account(accountId, "0"), {
@@ -99,32 +99,34 @@ it("does not probe the other network when the selected instance read failed", as
   expect(other.getNetwork).not.toHaveBeenCalled();
 });
 
-it("chunks the retained window and rereads a cursor crossing the chunk boundary via the next range", async () => {
+it("walks retained chunks newest first and ignores cursor events beyond a chunk", async () => {
   const client = mockRpc();
   client.getHealth.mockResolvedValue({ status: "healthy", oldestLedger: 10, latestLedger: 20_010, ledgerRetentionWindow: 20_001 });
   const hash = "b".repeat(64);
   client.getEvents
-    .mockResolvedValueOnce({ ...emptyPage("more"), events: [event("first", hash, 8_999)] })
-    .mockResolvedValueOnce({ ...emptyPage("past"), events: [event("past", "c".repeat(64), 9_015)] });
-  client.getTransaction.mockResolvedValue({ status: "SUCCESS", envelopeXdr: fixtureTransaction().toEnvelope(), ledger: 8_999 });
+    .mockResolvedValueOnce({ ...emptyPage("more"), events: [event("first", hash, 19_000)] })
+    .mockResolvedValueOnce({ ...emptyPage("past"), events: [event("past", "c".repeat(64), 20_015)] });
+  client.getTransaction.mockResolvedValue({ status: "SUCCESS", envelopeXdr: fixtureTransaction().toEnvelope(), ledger: 19_000 });
   const report = await scanContract({ ...options, lookback: "retained" }, client);
   expect(client.getEvents.mock.calls.map(([query]) => [query.startLedger, query.endLedger, query.cursor])).toEqual([
-    [10, 9_010, undefined],
+    [11_371, 20_011, undefined],
     [undefined, undefined, "more"],
-    [9_010, 18_010, undefined],
-    [18_010, 20_011, undefined],
+    [2_731, 11_371, undefined],
+    [10, 2_731, undefined],
   ]);
   expect(report.coverage).toMatchObject({ scannedFromLedger: 10, scannedThroughLedger: 20_010, ledgersScanned: 20_001, transactionsFound: 1 });
 });
 
-it("refreshes a retained start that ages out before the first request", async () => {
+it("refreshes the retention boundary when the oldest chunk expires mid-scan", async () => {
   const client = mockRpc();
-  client.getHealth.mockResolvedValueOnce({ status: "healthy", oldestLedger: 190, latestLedger: 200, ledgerRetentionWindow: 11 })
-    .mockResolvedValueOnce({ status: "healthy", oldestLedger: 192, latestLedger: 202, ledgerRetentionWindow: 11 });
-  client.getEvents.mockRejectedValueOnce(new Error("Start ledger outside retention"));
+  client.getHealth.mockResolvedValueOnce({ status: "healthy", oldestLedger: 10, latestLedger: 10_000, ledgerRetentionWindow: 9_991 })
+    .mockResolvedValueOnce({ status: "healthy", oldestLedger: 12, latestLedger: 10_002, ledgerRetentionWindow: 9_991 });
+  client.getEvents.mockResolvedValueOnce(emptyPage())
+    .mockRejectedValueOnce({ code: -32600, message: "startLedger must be within the ledger range: 12 - 10002" });
   const report = await scanContract({ ...options, lookback: "retained" }, client);
-  expect(report.coverage).toMatchObject({ startLedger: 190, endLedger: 200, scannedFromLedger: 192, scannedThroughLedger: 200, ledgersScanned: 9 });
-  expect(report.coverage.notes[0]).toContain("oldest ledgers expired");
+  expect(report.coverage).toMatchObject({ startLedger: 10, endLedger: 10_000, scannedFromLedger: 12, scannedThroughLedger: 10_000, ledgersScanned: 9_989 });
+  expect(report.coverage.notes[0]).toContain("Oldest ledgers expired");
+  expect(client.getEvents).toHaveBeenNthCalledWith(3, expect.objectContaining({ startLedger: 12, endLedger: 1_361 }));
 });
 
 it("keeps completed chunks visible after a later event query fails", async () => {
@@ -132,8 +134,52 @@ it("keeps completed chunks visible after a later event query fails", async () =>
   client.getHealth.mockResolvedValue({ status: "healthy", oldestLedger: 10, latestLedger: 20_010, ledgerRetentionWindow: 20_001 });
   client.getEvents.mockResolvedValueOnce(emptyPage()).mockRejectedValueOnce(new Error("RPC offline"));
   const report = await scanContract({ ...options, lookback: "retained" }, client);
-  expect(report.coverage).toMatchObject({ scannedFromLedger: 10, scannedThroughLedger: 9_009, ledgersScanned: 9_000 });
+  expect(report.coverage).toMatchObject({ scannedFromLedger: 11_371, scannedThroughLedger: 20_010, ledgersScanned: 8_640 });
   expect(report.coverage.notes[0]).toContain("RPC offline");
+});
+
+it("reports the message and code of a plain RPC error", async () => {
+  const client = mockRpc();
+  client.getEvents.mockRejectedValueOnce({ code: -32603, message: "Temporary server failure" });
+  const report = await scanContract(options, client);
+  expect(report.coverage.notes).toEqual(["Event history incomplete: Temporary server failure (code -32603)"]);
+  expect(report.coverage.ledgersScanned).toBe(0);
+});
+
+it("retries a plain RPC rate-limit code", async () => {
+  const client = mockRpc();
+  const onProgress = vi.fn();
+  client.getEvents.mockRejectedValueOnce({ code: 429, message: "Try again" });
+  const report = await scanContract({ ...options, onProgress }, client);
+  expect(client.getEvents).toHaveBeenCalledTimes(2);
+  expect(onProgress).toHaveBeenCalledWith("RPC rate limit reached. Retrying…");
+  expect(report.coverage).toMatchObject({ ledgersScanned: 11, notes: [] });
+});
+
+it.each([1, 2])("preserves recent keys in a longer window with transaction cap %i", async (transactionCap) => {
+  async function run(lookback: number | "retained") {
+    const client = mockRpc();
+    client.getHealth.mockResolvedValue({ status: "healthy", oldestLedger: 10, latestLedger: 10_000, ledgerRetentionWindow: 9_991 });
+    const newest = "a".repeat(64);
+    const older = "b".repeat(64);
+    client.getEvents.mockImplementation(async (request) => {
+      if ("cursor" in request) return emptyPage();
+      return { ...emptyPage(`page-${request.startLedger}`), events: [
+        request.startLedger === 10 ? event("old", older, 11) : event("recent", newest, 9_998),
+      ] };
+    });
+    const oldKey = buildContractDataLedgerKey({ ...identity, durability: "persistent", keyScValXdr: ScVal.scvSymbol("Older").toXdr("base64") });
+    client.getTransaction.mockImplementation(async (hash: string) => ({
+      status: "SUCCESS", envelopeXdr: fixtureTransaction(hash === newest ? persistent : oldKey).toEnvelope(),
+    }));
+    const report = await scanContract({ ...options, lookback, transactionCap }, client);
+    return { report, hashes: client.getTransaction.mock.calls.map(([hash]) => hash) };
+  }
+  const short = await run(8_640);
+  const long = await run("retained");
+  expect(short.hashes).toEqual(["a".repeat(64)]);
+  expect(long.hashes).toEqual(transactionCap === 1 ? ["a".repeat(64)] : ["a".repeat(64), "b".repeat(64)]);
+  expect(long.report.keys).toEqual(expect.arrayContaining(short.report.keys));
 });
 
 it("shows fields and abbreviated addresses in a nested Soroban struct key", () => {
@@ -199,16 +245,31 @@ it("rejects an invalid ID before contacting the RPC", async () => {
   expect(client.getNetwork).not.toHaveBeenCalled();
 });
 
-it("stops at the transaction cap and records how much history was scanned", async () => {
+it("paginates past the transaction cap and selects the newest transaction even within a ledger", async () => {
   const client = mockRpc();
   client.getEvents.mockResolvedValueOnce({
     ...emptyPage("first"), events: [event("1", "a".repeat(64), 192), event("2", "b".repeat(64), 193)],
+  }).mockResolvedValueOnce({
+    ...emptyPage("second"), events: [{ ...event("3", "c".repeat(64), 193), transactionIndex: 2 }],
   });
   client.getTransaction.mockResolvedValue({ status: "NOT_FOUND" });
   const report = await scanContract({ ...options, transactionCap: 1 }, client);
-  expect(client.getTransaction).toHaveBeenCalledTimes(1);
-  expect(report.coverage).toMatchObject({ capHit: true, ledgersScanned: 3, transactionsFound: 2, transactionsDecoded: 0 });
+  expect(client.getTransaction.mock.calls).toEqual([["c".repeat(64)]]);
+  expect(report.coverage).toMatchObject({ capHit: true, ledgersScanned: 11, transactionsFound: 3, transactionsDecoded: 0 });
   expect(report.coverage.notes).toHaveLength(2);
+});
+
+it("narrows a dense chunk toward its newest ledgers before decoding", async () => {
+  const client = mockRpc();
+  const newest = "b".repeat(64);
+  const olderPage = Array.from({ length: 200 }, (_, index) => event(String(index), "a".repeat(64), 190));
+  client.getEvents.mockResolvedValueOnce({ ...emptyPage("dense"), events: olderPage })
+    .mockResolvedValueOnce({ ...emptyPage("more"), events: [event("newest", newest, 200)] });
+  client.getTransaction.mockResolvedValue({ status: "SUCCESS", envelopeXdr: fixtureTransaction().toEnvelope() });
+  const report = await scanContract({ ...options, transactionCap: 1 }, client);
+  expect(client.getEvents).toHaveBeenNthCalledWith(2, expect.objectContaining({ startLedger: 195, endLedger: 201 }));
+  expect(client.getTransaction.mock.calls).toEqual([[newest]]);
+  expect(report.coverage).toMatchObject({ capHit: true, scannedFromLedger: 195, scannedThroughLedger: 200, ledgersScanned: 6 });
 });
 
 it("returns immediately on cancel and makes no further requests", async () => {
