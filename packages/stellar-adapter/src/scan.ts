@@ -1,12 +1,13 @@
 import { Address, Contract, Networks, scValToNative, StrKey } from "@stellar/stellar-sdk/base";
 import { rpc } from "@stellar/stellar-sdk";
-import { ScVal, TransactionEnvelope, type LedgerKey } from "@stellar/stellar-sdk/xdr";
+import { ScVal, type TransactionEnvelope, type LedgerKey } from "@stellar/stellar-sdk/xdr";
 import {
   SCAN_LIMITATION, daysToLedgers, scanTtl, sortScannedKeys, type ContractScanReport,
-  type Durability, type ScanKey, type ScanLookback, type ScanNetwork,
+  type Durability, type ScanKey, type ScanLookback, type ScanNetwork, type ScanRenewal, type SuppliedScanTransaction,
 } from "@soroban-key-auditor/audit-core";
 import { createRpcServer, sanitizedRpcOrigin, type RpcLike } from "./rpc.js";
 import { buildContractDataLedgerKey, parseScValXdr, StellarKeyError } from "./xdr.js";
+import { decodeRenewals, envelopeTransaction } from "./renewal.js";
 
 export const SCAN_ENDPOINTS: Record<ScanNetwork, string> = {
   testnet: "https://soroban-testnet.stellar.org",
@@ -29,6 +30,7 @@ export interface ScanOptions {
   lookback?: ScanLookback;
   transactionCap?: number;
   extraKeys?: string;
+  suppliedTransactionHashes?: string;
   signal?: AbortSignal;
   onProgress?: (message: string) => void;
 }
@@ -99,21 +101,34 @@ export function describeKey(key: ScVal, depth = 0): string {
   return `${key.type.slice(3)} (${key.toXdr("base64").slice(0, 24)}…)`;
 }
 
-export function footprintKeys(envelope: TransactionEnvelope | string, contract: Contract): LedgerKey[] {
-  const decoded = typeof envelope === "string" ? TransactionEnvelope.fromXdr(envelope, "base64") : envelope;
-  const tx = decoded.type === "envelopeTypeTxFeeBump" ? decoded.value.tx.innerTx.value.tx :
-    decoded.type === "envelopeTypeTx" ? decoded.value.tx : undefined;
+export function footprintKeys(envelope: TransactionEnvelope | string, contract: Contract, includeInstance = false): LedgerKey[] {
+  const tx = envelopeTransaction(envelope);
   if (tx?.ext.type !== "sorobanData") return [];
   const address = contract.address().toScAddress().toXdr("base64");
   const { readOnly, readWrite } = tx.ext.value.resources.footprint;
   const distinct = new Map<string, LedgerKey>();
   for (const key of [...readOnly, ...readWrite]) {
     if (key.type === "contractData" && key.value.contract.toXdr("base64") === address &&
-        key.value.key.type !== "scvLedgerKeyContractInstance") {
+        (includeInstance || key.value.key.type !== "scvLedgerKeyContractInstance")) {
       distinct.set(key.toXdr("base64"), key);
     }
   }
   return [...distinct.values()];
+}
+
+function suppliedHashes(input: string): Map<string, SuppliedScanTransaction> {
+  const requested = input.trim().split(/[\s,]+/).filter(Boolean);
+  if (requested.length > 20) throw new StellarKeyError("Supply at most 20 transaction hashes.");
+  const results = new Map<string, SuppliedScanTransaction>();
+  for (const hash of requested) {
+    if (/^[0-9a-f]{64}$/i.test(hash)) {
+      const normalized = hash.toLowerCase();
+      results.set(normalized, { hash: normalized, status: "skipped", detail: "The transaction was not inspected on this network." });
+    } else {
+      results.set(hash, { hash: hash.slice(0, 80), status: "invalid", detail: "Expected a 64-character hexadecimal transaction hash." });
+    }
+  }
+  return results;
 }
 
 function extraLedgerKeys(extraKeys: string, contractId: string, networkPassphrase: string) {
@@ -163,6 +178,7 @@ export async function scanContract(
   const rpcUrl = options.rpcUrl ?? SCAN_ENDPOINTS[network];
   const networkPassphrase = PASSPHRASES[network];
   const extras = extraLedgerKeys(options.extraKeys ?? "", contractId, networkPassphrase);
+  const supplied = suppliedHashes(options.suppliedTransactionHashes ?? "");
   const server = client ?? createRpcServer(rpcUrl);
   const contract = new Contract(contractId);
   const instanceKey = contract.getFootprint();
@@ -308,41 +324,96 @@ export async function scanContract(
   }
   if (eventsWithoutHash) notes.push(`${eventsWithoutHash} events had no transaction hash.`);
 
-  const targets = new Map<string, { key: LedgerKey; lastSeen?: ScanKey["lastSeen"] }>();
-  if (!alternateNetwork) for (const key of extras) targets.set(key.toXdr("base64"), { key });
+  const targets = new Map<string, {
+    key: LedgerKey;
+    source: ScanKey["source"];
+    lastSeen?: NonNullable<ScanKey["lastSeen"]>;
+    lastSeenOrder?: number;
+  }>();
+  const renewals = new Map<string, ScanRenewal>();
+  if (!alternateNetwork) for (const key of extras) targets.set(key.toXdr("base64"), { key, source: "supplied" });
   const selected = [...transactions]
     .sort(([, a], [, b]) => b.ledger - a.ledger || b.transactionIndex - a.transactionIndex)
     .slice(0, transactionCap);
+  // Read overlapping supplied and discovered hashes only once.
+  const jobs = new Map(selected.map(([hash, position]) => [hash.toLowerCase(), position]));
+  const suppliedOnly = alternateNetwork ? [] : [...supplied.values()]
+    .filter(({ hash, status }) => status === "skipped" && !jobs.has(hash))
+    .map(({ hash }) => hash);
+  const hashes = [...jobs.keys(), ...suppliedOnly];
+  function suppliedResult(hash: string, status: SuppliedScanTransaction["status"], detail: string, ledger?: number) {
+    if (supplied.has(hash)) supplied.set(hash, { hash, status, detail, ...(ledger === undefined ? {} : { ledger }) });
+  }
   let transactionsDecoded = 0;
+  let transactionsWithoutRenewalMetadata = 0;
   let keyCapHit = false;
   let finished = 0;
-  for (let offset = 0; offset < selected.length; offset += TRANSACTION_CONCURRENCY) {
-    const group = await Promise.all(selected.slice(offset, offset + TRANSACTION_CONCURRENCY).map(async ([hash, { ledger }]) => {
+  for (let offset = 0; offset < hashes.length; offset += TRANSACTION_CONCURRENCY) {
+    const group = await Promise.all(hashes.slice(offset, offset + TRANSACTION_CONCURRENCY).map(async (hash) => {
+      const automatic = jobs.get(hash);
       try {
         const tx = await request(() => server.getTransaction(hash));
-        if (tx.status === "NOT_FOUND") throw new Error("Transaction is outside this RPC's accessible history.");
-        return { hash, ledger: tx.ledger ?? ledger, keys: footprintKeys(tx.envelopeXdr, contract) };
+        if (tx.status === "NOT_FOUND") {
+          const detail = "Transaction not found on this network or outside this RPC's retained history.";
+          suppliedResult(hash, "not-found", detail);
+          if (automatic) notes.push(`Transaction ${hash} could not be decoded: ${detail}`);
+          return;
+        }
+        if (tx.status === "FAILED") {
+          suppliedResult(hash, "failed", "The transaction failed and was excluded.", tx.ledger);
+          return;
+        }
+        const footprint = footprintKeys(tx.envelopeXdr, contract, true);
+        const ledger = tx.ledger ?? automatic?.ledger;
+        const applicationOrder = tx.applicationOrder ?? automatic?.transactionIndex ?? 0;
+        if (ledger === undefined) throw new Error("RPC did not return the transaction ledger.");
+        const evidence = decodeRenewals(tx, [...footprint, instanceKey], {
+          ledger, applicationOrder, transactionHash: hash, source: supplied.has(hash) ? "supplied-transaction" : "scan",
+        });
+        if (!footprint.length && !evidence.renewals.size) {
+          suppliedResult(hash, "unrelated", "The footprint and TTL changes do not identify a key for this contract.", ledger);
+        } else {
+          suppliedResult(hash, "inspected", evidence.metadataAvailable
+            ? `${evidence.renewals.size} matched TTL changes.`
+            : "The footprint was read. Supported TTL metadata was unavailable.", ledger);
+        }
+        return { hash, ledger, applicationOrder, automatic, evidence, footprint };
       } catch (error) {
         signal?.throwIfAborted();
-        notes.push(`Transaction ${hash} could not be decoded: ${scanErrorMessage(error)}`);
+        const detail = scanErrorMessage(error);
+        suppliedResult(hash, "rpc-error", detail);
+        if (automatic) notes.push(`Transaction ${hash} could not be decoded: ${detail}`);
         return undefined;
       } finally {
-        onProgress?.(`Decoding transactions · ${++finished}/${selected.length}`);
+        onProgress?.(`Decoding transactions · ${++finished}/${hashes.length}`);
       }
     }));
     for (const item of group) {
       if (!item) continue;
-      transactionsDecoded++;
-      for (const key of item.keys) {
+      if (item.automatic) transactionsDecoded++;
+      if (!item.evidence.metadataAvailable) transactionsWithoutRenewalMetadata++;
+      for (const [ref, renewal] of item.evidence.renewals) {
+        const prior = renewals.get(ref);
+        if (!prior || renewal.ledger > prior.ledger ||
+            (renewal.ledger === prior.ledger && renewal.applicationOrder > prior.applicationOrder)) {
+          renewals.set(ref, renewal);
+        }
+      }
+      for (const key of item.footprint) {
         const ref = key.toXdr("base64");
+        if (ref === instanceXdr) continue;
         const prior = targets.get(ref);
         if (!prior && targets.size >= KEY_CAP) {
           capHit = true;
           keyCapHit = true;
           continue;
         }
-        if (!prior?.lastSeen || item.ledger > prior.lastSeen.ledger) {
-          targets.set(ref, { key, lastSeen: { ledger: item.ledger, transactionHash: item.hash } });
+        const source = item.automatic || prior?.source === "footprint" ? "footprint" : "supplied-transaction";
+        if (!prior?.lastSeen || item.ledger > prior.lastSeen.ledger ||
+            (item.ledger === prior.lastSeen.ledger && item.applicationOrder > (prior.lastSeenOrder ?? 0))) {
+          targets.set(ref, { key, source, lastSeen: { ledger: item.ledger, transactionHash: item.hash }, lastSeenOrder: item.applicationOrder });
+        } else if (prior.source !== source) {
+          prior.source = source;
         }
       }
     }
@@ -353,14 +424,19 @@ export async function scanContract(
   for (let offset = 0; offset < rows.length; offset += ENTRY_BATCH) {
     const batch = rows.slice(offset, offset + ENTRY_BATCH);
     onProgress?.(`Reading entry TTLs · ${offset}/${rows.length} keys`);
-    const pending: ScanKey[] = batch.flatMap(({ key, lastSeen }) => key.type === "contractData" ? [{
-      name: describeKey(key.value.key),
-      keyScValXdr: key.value.key.toXdr("base64"),
-      durability: key.value.durability.name,
-      source: lastSeen ? "footprint" : "supplied",
-      status: "unknown",
-      ...(lastSeen ? { lastSeen } : {}),
-    }] : []);
+    const pending: ScanKey[] = batch.flatMap(({ key, lastSeen, source }) => {
+      if (key.type !== "contractData") return [];
+      const lastRenewal = renewals.get(key.toXdr("base64"));
+      return [{
+        name: describeKey(key.value.key),
+        keyScValXdr: key.value.key.toXdr("base64"),
+        durability: key.value.durability.name,
+        source,
+        status: "unknown",
+        ...(lastSeen ? { lastSeen } : {}),
+        ...(lastRenewal ? { lastRenewal } : {}),
+      }];
+    });
     try {
       const result = await request(() => server.getLedgerEntries(...batch.map(({ key }) => key)));
       const byXdr = new Map(result.entries.map((entry) => [entry.key.toXdr("base64"), entry]));
@@ -373,16 +449,20 @@ export async function scanContract(
     }
   }
   if (keys.some((key) => key.status === "unknown")) notes.push("Some key TTLs could not be verified.");
+  const instanceRenewal = renewals.get(instanceXdr);
+  if (instanceRenewal) instance.lastRenewal = instanceRenewal;
   return {
     scanSchemaVersion: "1.0", generatedAt: new Date().toISOString(),
     contractId, network, networkPassphrase, rpcOrigin: sanitizedRpcOrigin(rpcUrl), instance,
     ...(alternateNetwork ? { alternateNetwork } : {}),
     ...(alternateNetworkCheckFailed ? { alternateNetworkCheckFailed } : {}),
+    ...(supplied.size ? { suppliedTransactions: [...supplied.values()] } : {}),
     coverage: {
       startLedger, endLedger, scannedThroughLedger: scannedFromLedger === undefined ? startLedger - 1 : endLedger,
       ...(scannedFromLedger === undefined ? {} : { scannedFromLedger }),
       ledgersScanned: scannedFromLedger === undefined ? 0 : endLedger - scannedFromLedger + 1,
       transactionsFound: transactions.size, transactionsDecoded, transactionCap, capHit, notes,
+      ...(transactionsWithoutRenewalMetadata ? { transactionsWithoutRenewalMetadata } : {}),
     },
     keys: keys.sort(sortScannedKeys),
     limitation: SCAN_LIMITATION,

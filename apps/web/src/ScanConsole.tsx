@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
   SCAN_LIMITATION, daysToLedgers, scanToManifest, summarizeScan,
-  type ContractScanReport, type ScanKey, type ScanLookback, type ScanNetwork,
+  type ContractScanReport, type ScanKey, type ScanLookback, type ScanNetwork, type ScanRenewal,
 } from "@soroban-key-auditor/audit-core";
 import { SCAN_ENDPOINTS, scanContract, scanErrorMessage, STORAGE_KEY_EVENT_SCHEMA } from "@soroban-key-auditor/stellar-adapter";
 
@@ -30,6 +30,27 @@ function ttlLabel(key: ContractScanReport["instance"]) {
   if (key.remainingLedgers === undefined) return "—";
   const days = key.remainingLedgers / daysToLedgers(1);
   return `${key.remainingLedgers.toLocaleString()} ledgers · ≈ ${days.toFixed(2)} days`;
+}
+
+function TransactionLink({ network, hash, ledger }: { network: ScanNetwork; hash: string; ledger: number }) {
+  return <a href={`https://stellar.expert/explorer/${network === "mainnet" ? "public" : "testnet"}/tx/${hash}`}
+    target="_blank" rel="noreferrer">Ledger {ledger.toLocaleString()}</a>;
+}
+
+function RenewalEvidence({ renewal, network }: { renewal: ScanRenewal | undefined; network: ScanNetwork }) {
+  if (!renewal) return <>None seen in scanned transactions</>;
+  const { kind, ledger, source, sourceAccount, oldLiveUntilLedger, newLiveUntilLedger, transactionHash } = renewal;
+  return <>
+    <strong>{kind[0]?.toUpperCase()}{kind.slice(1)}</strong>{" · "}
+    <span title={sourceAccount}>{sourceAccount.slice(0, 6)}…{sourceAccount.slice(-4)}</span>
+    <small>{oldLiveUntilLedger !== null
+      ? `+${(newLiveUntilLedger - oldLiveUntilLedger).toLocaleString()} ledgers · ${oldLiveUntilLedger.toLocaleString()} → ${newLiveUntilLedger.toLocaleString()}`
+      : kind === "created"
+        ? `Initial TTL ${(newLiveUntilLedger - ledger).toLocaleString()} ledgers · live until ${newLiveUntilLedger.toLocaleString()}`
+        : `Live until ${newLiveUntilLedger.toLocaleString()} · previous TTL unreported`}</small>
+    <TransactionLink network={network} hash={transactionHash} ledger={ledger} />
+    {source === "supplied-transaction" && <small>Supplied transaction</small>}
+  </>;
 }
 
 function ScanResults({ report, onSwitch }: {
@@ -92,6 +113,11 @@ function ScanResults({ report, onSwitch }: {
       {coverage.notes.length > 0 && <details open><summary>Coverage notes</summary>
         <ul>{coverage.notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
       </details>}
+      {coverage.transactionsWithoutRenewalMetadata !== undefined &&
+        <p>Supported renewal metadata was unavailable for {coverage.transactionsWithoutRenewalMetadata.toLocaleString()} successful transactions.</p>}
+      {report.suppliedTransactions?.length ? <details open><summary>Supplied transactions</summary>
+        <ul>{report.suppliedTransactions.map(({ hash, detail }) => <li key={hash}><code>{hash}</code> · {detail}</li>)}</ul>
+      </details> : null}
       {!alternate && <>
         <dl className="scan-summary" aria-label="Scan summary">
           <div><dt>Keys found</dt><dd>{scanSummary.keysFound.toLocaleString()}</dd></div>
@@ -102,9 +128,10 @@ function ScanResults({ report, onSwitch }: {
           <div><dt>Archived or not found</dt><dd>{scanSummary.archivedOrNotFound.toLocaleString()}</dd></div>
         </dl>
         <p>Expiry counts include known TTLs for persistent entries and the shared contract instance. They overlap. Day estimates use five seconds per ledger, and short TTLs are normal for temporary storage.</p>
+        <p>Renewal evidence covers successful transactions we inspected. The source account may be a user whose transaction extended TTL during normal contract use.</p>
         <div className="scan-table" tabIndex={0} aria-label="Discovered storage keys">
           <table role="table">
-            <thead><tr><th scope="col">Key</th><th scope="col">Durability</th><th scope="col">State</th><th scope="col">Remaining TTL</th><th scope="col">Last seen</th></tr></thead>
+            <thead><tr><th scope="col">Key</th><th scope="col">Durability</th><th scope="col">State</th><th scope="col">Remaining TTL</th><th scope="col">Last seen</th><th scope="col">Last renewal seen</th></tr></thead>
             <tbody role="rowgroup">{rows.map((key) => (
               <tr key={`${key.durability}:${key.keyScValXdr}`} role="row">
                 <th scope="row" role="rowheader">{key.durability === "instance" ? fields.length > 0
@@ -116,8 +143,10 @@ function ScanResults({ report, onSwitch }: {
                 <td role="cell" data-label="State">{STATUS[key.status]}{key.reason && <small>{key.reason}</small>}</td>
                 <td role="cell" data-label="Remaining TTL">{ttlLabel(key)}{key.checkedAtLedger !== undefined && <small>Checked at {key.checkedAtLedger.toLocaleString()}</small>}</td>
                 <td role="cell" data-label="Last seen">{key.lastSeen
-                  ? <a href={`https://stellar.expert/explorer/${report.network === "mainnet" ? "public" : "testnet"}/tx/${key.lastSeen.transactionHash}`} target="_blank" rel="noreferrer">Ledger {key.lastSeen.ledger.toLocaleString()}</a>
-                  : key.source === "instance" ? "Instance storage" : "Supplied key"}</td>
+                  ? <TransactionLink network={report.network} hash={key.lastSeen.transactionHash} ledger={key.lastSeen.ledger} />
+                  : key.source === "instance" ? "Instance storage" : "Supplied key"}
+                  {key.source === "supplied-transaction" && <small>Supplied transaction</small>}</td>
+                <td role="cell" data-label="Last renewal seen"><RenewalEvidence renewal={key.lastRenewal} network={report.network} /></td>
               </tr>
             ))}</tbody>
           </table>
@@ -140,6 +169,7 @@ export default function ScanConsole() {
   const [rpcUrl, setRpcUrl] = useState<string>(() => SCAN_ENDPOINTS[network]);
   const [contractId, setContractId] = useState(() => initial.get("contract")?.trim() ?? "");
   const [extraKeys, setExtraKeys] = useState("");
+  const [transactionHashes, setTransactionHashes] = useState("");
   const [lookback, setLookback] = useState<ScanLookback>(daysToLedgers(0.5));
   const [report, setReport] = useState<ContractScanReport>();
   const [running, setRunning] = useState(false);
@@ -147,7 +177,7 @@ export default function ScanConsole() {
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
 
-  async function run(id: string, chain: ScanNetwork, endpoint: string, suppliedKeys: string) {
+  async function run(id: string, chain: ScanNetwork, endpoint: string, suppliedKeys: string, hashes: string) {
     if (controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
@@ -155,7 +185,7 @@ export default function ScanConsole() {
     try {
       const result = await scanContract({
         contractId: id.trim(), network: chain, rpcUrl: endpoint.trim(),
-        extraKeys: suppliedKeys, lookback, transactionCap: WEB_TRANSACTION_CAP, signal: abort.signal,
+        extraKeys: suppliedKeys, suppliedTransactionHashes: hashes, lookback, transactionCap: WEB_TRANSACTION_CAP, signal: abort.signal,
         onProgress: (label) => { if (!abort.signal.aborted) setProgress(label); },
       });
       if (!abort.signal.aborted) {
@@ -174,7 +204,7 @@ export default function ScanConsole() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void run(contractId, network, rpcUrl, extraKeys);
+    void run(contractId, network, rpcUrl, extraKeys, transactionHashes);
   }
 
   function selectNetwork(next: ScanNetwork) {
@@ -182,11 +212,12 @@ export default function ScanConsole() {
     setRpcUrl(SCAN_ENDPOINTS[next]);
   }
 
-  function runPreset(chain: ScanNetwork, id: string, suppliedKeys = "") {
+  function runPreset(chain: ScanNetwork, id: string, suppliedKeys = "", hashes = "") {
     setContractId(id);
     selectNetwork(chain);
     setExtraKeys(suppliedKeys);
-    void run(id, chain, SCAN_ENDPOINTS[chain], suppliedKeys);
+    setTransactionHashes(hashes);
+    void run(id, chain, SCAN_ENDPOINTS[chain], suppliedKeys, hashes);
   }
 
   return (
@@ -217,6 +248,9 @@ export default function ScanConsole() {
           <small>If the public RPC is unavailable, use an HTTPS endpoint that allows requests from this site.</small>
           <label>Extra keys<textarea value={extraKeys} disabled={running} onChange={(event) => setExtraKeys(event.target.value)} rows={3} placeholder="persistent symbol:Admin" spellCheck={false} /></label>
           <small>Enter one key per line. Start with persistent or temporary, then enter its base64 ScVal XDR or symbol:NAME.</small>
+          <label>Transaction hashes (optional)<textarea value={transactionHashes} disabled={running}
+            onChange={(event) => setTransactionHashes(event.target.value)} rows={3} spellCheck={false} /></label>
+          <small>Enter up to 20 hashes, one per line. This can include TTL extensions that emitted no events.</small>
         </details>
         <div className="scan-actions">
           <button type="submit" disabled={running} className="primary-button">Scan contract</button>
@@ -225,7 +259,7 @@ export default function ScanConsole() {
         <p role="status">{progress}</p>
         {error && <p className="error-panel" role="alert">{error} Check the contract ID, network and RPC endpoint.</p>}
       </form>
-      {report && <ScanResults report={report} onSwitch={(chain, id) => runPreset(chain, id, extraKeys)} />}
+      {report && <ScanResults report={report} onSwitch={(chain, id) => runPreset(chain, id, extraKeys, transactionHashes)} />}
     </section>
   );
 }

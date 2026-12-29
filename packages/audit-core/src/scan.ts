@@ -7,6 +7,25 @@ export type ScanNetwork = "testnet" | "mainnet";
 export type ScanKeyStatus = "live" | "expiring-soon" | "archived-or-not-found" | "unknown";
 export type ScanLookback = number | "retained";
 
+export interface ScanRenewal {
+  kind: "renewed" | "created" | "restored";
+  oldLiveUntilLedger: number | null;
+  newLiveUntilLedger: number;
+  ledger: number;
+  applicationOrder: number;
+  transactionHash: string;
+  sourceAccount: string;
+  operationIndex: number | null;
+  source: "scan" | "supplied-transaction";
+}
+
+export interface SuppliedScanTransaction {
+  hash: string;
+  status: "inspected" | "invalid" | "not-found" | "unrelated" | "failed" | "rpc-error" | "skipped";
+  detail: string;
+  ledger?: number;
+}
+
 export function daysToLedgers(days: number): number {
   return days * 86_400 / SECONDS_PER_LEDGER_ESTIMATE;
 }
@@ -15,12 +34,13 @@ export interface ScanKey {
   name: string;
   keyScValXdr: string;
   durability: Durability | "instance";
-  source: "instance" | "footprint" | "supplied";
+  source: "instance" | "footprint" | "supplied" | "supplied-transaction";
   status: ScanKeyStatus;
   checkedAtLedger?: number;
   liveUntilLedger?: number;
   remainingLedgers?: number;
   lastSeen?: { ledger: number; transactionHash: string };
+  lastRenewal?: ScanRenewal;
   reason?: string;
 }
 
@@ -34,6 +54,7 @@ export interface ContractScanReport {
   instance: Omit<ScanKey, "name" | "keyScValXdr" | "durability" | "source" | "lastSeen">;
   alternateNetwork?: { network: ScanNetwork; checkedAtLedger: number };
   alternateNetworkCheckFailed?: boolean;
+  suppliedTransactions?: SuppliedScanTransaction[];
   coverage: {
     startLedger: number;
     endLedger: number;
@@ -42,6 +63,7 @@ export interface ContractScanReport {
     ledgersScanned: number;
     transactionsFound: number;
     transactionsDecoded: number;
+    transactionsWithoutRenewalMetadata?: number;
     transactionCap: number;
     capHit: boolean;
     notes: string[];

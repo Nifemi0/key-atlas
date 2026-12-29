@@ -167,7 +167,7 @@ button { color: inherit; }
 .scan-summary dt { color:var(--muted); font-size:13px; }
 .scan-summary dd { margin:6px 0 0; font-size:22px; }
 .scan-table { margin:16px 0; overflow-x:auto; }
-.scan-table table { width:100%; min-width:625px; border-collapse:collapse; text-align:left; }
+.scan-table table { width:100%; min-width:745px; border-collapse:collapse; text-align:left; }
 .scan-table td,.scan-table th { padding:12px; border-bottom:1px solid var(--line); vertical-align:top; }
 .scan-table tbody th { max-width:245px; font-weight:500; overflow-wrap:anywhere; }
 .scan-table small { display:block; max-width:200px; }

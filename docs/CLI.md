@@ -66,9 +66,30 @@ addressable keys. Supply additional keys using `--extra-keys-file`. Each line
 contains `persistent` or `temporary` followed by a base64 ScVal XDR or a
 literal such as `symbol:Admin`. Press Ctrl+C to cancel.
 
+### Renewal evidence
+
+The scan JSON includes `lastRenewal` when V3 or V4 metadata from a successful
+transaction proves a TTL change for a known contract key or the shared instance.
+The report labels it `renewed`, `created`, or `restored` and records the old
+and new live-until ledger, transaction hash, application order, and source account.
+The old ledger is `null` when the metadata does not report a prior TTL.
+Unchanged TTLs are excluded. The account is the operation source when set or
+the transaction source otherwise. For a fee bump, the fallback is the inner
+transaction source. A contract can renew keys during a user's normal
+transaction, so the source account alone cannot identify a keeper.
+The scanner reuses the metadata from its existing transaction reads.
+
+Use `--transactions-file PATH` to inspect up to 20 transaction hashes, one
+per line. This can include `ExtendFootprintTTL` transactions that emitted no
+events, within the RPC's retained transaction history. A supplied hash that
+also appears in the event scan is fetched once. Results from these transactions
+are marked `supplied-transaction`, and the JSON reports the outcome for each
+submitted hash separately from the event-window coverage.
+
 Without `--out`, JSON goes to stdout and progress goes to stderr. Exit 0
 means the scan finished within its bounds. Exit 3 means some evidence was
-incomplete, a cap was reached, or the instance was found on the other network.
+incomplete, a cap was reached, a supplied hash could not be inspected for
+the contract, or the instance was found on the other network.
 Exit 2 means invalid input or usage,
 exit 4 means startup failed, and exit 130 means canceled.
 

@@ -1,13 +1,16 @@
 import {
-  Account, Contract, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
+  Account, Contract, hash, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
 } from "@stellar/stellar-sdk/base";
 import type { rpc } from "@stellar/stellar-sdk";
 import {
-  ContractDataDurability, ContractDataEntry, ContractExecutable, ExtensionPoint, LedgerEntryData,
-  ScContractInstance, ScMapEntry, ScVal,
+  ContractDataDurability, ContractDataEntry, ContractExecutable, ExtensionPoint, Hash, LedgerEntry,
+  LedgerEntryChange, LedgerEntryData, LedgerEntryExt, OperationMeta, OperationMetaV2,
+  ScContractInstance, ScMapEntry, ScVal, TransactionMeta, TransactionMetaV3, TransactionMetaV4, TtlEntry,
+  type LedgerKey,
 } from "@stellar/stellar-sdk/xdr";
 import { expect, it, vi } from "vitest";
 import { describeKey, footprintKeys, scanContract } from "./scan.js";
+import { decodeRenewals } from "./renewal.js";
 import { buildContractDataLedgerKey } from "./xdr.js";
 
 const contractId = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
@@ -22,7 +25,7 @@ const identity = {
 const persistent = buildContractDataLedgerKey({ ...identity, durability: "persistent" });
 const temporary = buildContractDataLedgerKey({ ...identity, durability: "temporary" });
 
-function fixtureTransaction(key = persistent) {
+function fixtureTransaction(key = persistent, operation = contract.call("example")) {
   const data = new SorobanDataBuilder()
     .setReadOnly([key, contract.getFootprint()])
     .setReadWrite([key, temporary, buildContractDataLedgerKey({
@@ -30,8 +33,165 @@ function fixtureTransaction(key = persistent) {
     })]).build();
   return new TransactionBuilder(new Account(accountId, "0"), {
     fee: "100", networkPassphrase: Networks.TESTNET,
-  }).addOperation(contract.call("example")).setSorobanData(data).setTimeout(0).build();
+  }).addOperation(operation).setSorobanData(data).setTimeout(0).build();
 }
+
+function ttlEntry(key: LedgerKey, liveUntilLedgerSeq: number) {
+  return new LedgerEntry({ lastModifiedLedgerSeq: 193, ext: LedgerEntryExt.v0(),
+    data: LedgerEntryData.ttl(new TtlEntry({ keyHash: Hash.fromXdr(hash(key.toXdr())), liveUntilLedgerSeq })),
+  });
+}
+
+function renewalChanges(key = persistent, before = 210, after = 230) {
+  return [
+    LedgerEntryChange.ledgerEntryState(ttlEntry(key, before)),
+    LedgerEntryChange.ledgerEntryUpdated(ttlEntry(key, after)),
+  ];
+}
+
+const position = { transactionHash: "a".repeat(64), ledger: 193, applicationOrder: 1, source: "scan" } as const;
+
+function transactionWithMeta(
+  changes: LedgerEntryChange[], version = 4, envelopeXdr = fixtureTransaction().toEnvelope(),
+): rpc.Api.GetSuccessfulTransactionResponse {
+  const base = { ext: ExtensionPoint.v0(), txChangesBefore: [], txChangesAfter: [], sorobanMeta: null };
+  const meta = version === 3
+    ? TransactionMeta.v3(new TransactionMetaV3({ ...base, operations: [new OperationMeta({ changes })] }))
+    : TransactionMeta.v4(new TransactionMetaV4({
+        ...base, events: [], diagnosticEvents: [],
+        operations: [new OperationMetaV2({ ext: ExtensionPoint.v0(), changes, events: [] })],
+      }));
+  return {
+    txHash: position.transactionHash, status: "SUCCESS" as rpc.Api.GetTransactionStatus.SUCCESS,
+    createdAt: 1, ledger: position.ledger, applicationOrder: position.applicationOrder,
+    feeBump: envelopeXdr.type === "envelopeTypeTxFeeBump", envelopeXdr,
+    resultMetaXdr: TransactionMeta.fromXdr(meta.toXdr("base64"), "base64"),
+  } as rpc.Api.GetSuccessfulTransactionResponse;
+}
+
+it.each([3, 4])("decodes a V%i TTL increase from the matching LedgerKey hash", (version) => {
+  const meta = transactionWithMeta(renewalChanges(), version);
+  const result = decodeRenewals(meta, [persistent, temporary], position);
+  expect(result.metadataAvailable).toBe(true);
+  expect([...result.renewals.values()]).toEqual([{
+    ...position, kind: "renewed", oldLiveUntilLedger: 210, newLiveUntilLedger: 230,
+    operationIndex: 0, sourceAccount: accountId,
+  }]);
+});
+
+it("distinguishes creation and restoration and skips unchanged or unpaired TTL updates", () => {
+  const instance = contract.getFootprint();
+  const created = LedgerEntryChange.ledgerEntryCreated(ttlEntry(persistent, 230));
+  const restored = LedgerEntryChange.ledgerEntryRestored(ttlEntry(instance, 240));
+  const withoutState = LedgerEntryChange.ledgerEntryUpdated(ttlEntry(temporary, 250));
+  const result = decodeRenewals(transactionWithMeta([
+    created, restored, ...renewalChanges(temporary, 251, 251), withoutState,
+  ]), [instance, persistent, temporary], position);
+  expect([...result.renewals.values()]).toMatchObject([
+    { kind: "created", oldLiveUntilLedger: null, newLiveUntilLedger: 230 },
+    { kind: "restored", oldLiveUntilLedger: null, newLiveUntilLedger: 240 },
+  ]);
+  expect(result.renewals.has(temporary.toXdr("base64"))).toBe(false);
+});
+
+it("classifies an expired persistent TTL made live by RestoreFootprint as restored in V3", () => {
+  const envelope = fixtureTransaction(persistent, Operation.restoreFootprint()).toEnvelope();
+  const result = decodeRenewals(transactionWithMeta(renewalChanges(persistent, 192, 240), 3, envelope), [persistent], position);
+  expect(result.renewals.get(persistent.toXdr("base64"))).toMatchObject({
+    kind: "restored", oldLiveUntilLedger: 192, newLiveUntilLedger: 240,
+  });
+});
+
+it("uses the restored data marker even when its TTL update has no prior TTL in the metadata", () => {
+  if (persistent.type !== "contractData") throw new Error("Expected the persistent fixture to be contract data.");
+  const { contract: address, key, durability } = persistent.value;
+  const restoredData = new LedgerEntry({
+    lastModifiedLedgerSeq: 193, ext: LedgerEntryExt.v0(),
+    data: LedgerEntryData.contractData(new ContractDataEntry({
+      ext: ExtensionPoint.v0(), contract: address, key, durability, val: ScVal.scvU32(1),
+    })),
+  });
+  const metadata = transactionWithMeta([
+    LedgerEntryChange.ledgerEntryRestored(restoredData),
+    LedgerEntryChange.ledgerEntryUpdated(ttlEntry(persistent, 240)),
+  ]);
+  const result = decodeRenewals(metadata, [persistent], position);
+  expect(result.renewals.get(persistent.toXdr("base64"))).toMatchObject({
+    kind: "restored", oldLiveUntilLedger: null, newLiveUntilLedger: 240,
+  });
+});
+
+it("uses the fee-bump inner source unless the operation names its own source", () => {
+  const feeAccount = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 2));
+  const opAccount = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 3));
+  for (const source of [undefined, opAccount]) {
+    const operation = Operation.extendFootprintTtl({ extendTo: 42, ...(source ? { source } : {}) });
+    const inner = fixtureTransaction(persistent, operation);
+    const bumped = TransactionBuilder.buildFeeBumpTransaction(feeAccount, "300", inner, Networks.TESTNET);
+    const result = decodeRenewals(transactionWithMeta(renewalChanges(), 4, bumped.toEnvelope()), [persistent], position);
+    expect(result.renewals.get(persistent.toXdr("base64"))?.sourceAccount).toBe(source ?? accountId);
+  }
+});
+
+it("ignores failed metadata and keeps the newest renewal in ledger and application order", async () => {
+  const client = mockRpc();
+  const earlier = "a".repeat(64), newest = "b".repeat(64), failed = "c".repeat(64);
+  client.getEvents.mockResolvedValueOnce({ ...emptyPage("page"), events: [
+    event("1", earlier, 193), { ...event("2", newest, 193), transactionIndex: 2 }, event("3", failed, 194),
+  ] });
+  client.getTransaction.mockImplementation(async (hashValue: string) => {
+    if (hashValue === failed) return { ...transactionWithMeta(renewalChanges(persistent, 250, 290)), ledger: 194, status: "FAILED" };
+    const transaction = transactionWithMeta(hashValue === newest
+      ? [...renewalChanges(persistent, 225, 240), ...renewalChanges(contract.getFootprint(), 230, 245)]
+      : renewalChanges(persistent, 210, 225));
+    return { ...transaction, applicationOrder: hashValue === newest ? 2 : 1 };
+  });
+  const report = await scanContract(options, client);
+  expect(report.keys.find((key) => key.durability === "persistent")?.lastRenewal).toMatchObject({
+    transactionHash: newest, newLiveUntilLedger: 240, oldLiveUntilLedger: 225,
+  });
+  expect(report.instance.lastRenewal).toMatchObject({ transactionHash: newest, newLiveUntilLedger: 245 });
+  expect(report.coverage.transactionsDecoded).toBe(2);
+  expect(client.getTransaction).toHaveBeenCalledTimes(3);
+});
+
+it("reads an eventless supplied ExtendFootprintTTL, rejects unrelated and missing hashes, and reports provenance", async () => {
+  const client = mockRpc();
+  const extension = "a".repeat(64), unrelated = "b".repeat(64), missing = "c".repeat(64);
+  const data = new SorobanDataBuilder().setReadOnly([persistent]).build();
+  const envelope = new TransactionBuilder(new Account(accountId, "0"), { fee: "100", networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.extendFootprintTtl({ extendTo: 42 })).setSorobanData(data).setTimeout(0).build().toEnvelope();
+  const unrelatedEnvelope = new TransactionBuilder(new Account(accountId, "0"), { fee: "100", networkPassphrase: Networks.TESTNET })
+    .addOperation(new Contract(otherContract).call("other")).setTimeout(0).build().toEnvelope();
+  client.getTransaction.mockImplementation(async (hashValue: string) => hashValue === extension
+    ? transactionWithMeta(renewalChanges(), 4, envelope)
+    : hashValue === unrelated ? transactionWithMeta([], 4, unrelatedEnvelope) : { status: "NOT_FOUND" });
+  const report = await scanContract({ ...options, suppliedTransactionHashes: `invalid\n${extension}\n${extension.toUpperCase()}\n${unrelated}\n${missing}` }, client);
+  expect(client.getTransaction).toHaveBeenCalledTimes(3);
+  expect(report.coverage.transactionsDecoded).toBe(0);
+  expect(report.keys).toMatchObject([{
+    source: "supplied-transaction", lastRenewal: { source: "supplied-transaction", transactionHash: extension, kind: "renewed" },
+  }]);
+  expect(report.suppliedTransactions?.map(({ status }) => status)).toEqual(["invalid", "inspected", "unrelated", "not-found"]);
+});
+
+it("reuses an event transaction that is also supplied", async () => {
+  const client = mockRpc();
+  const hashValue = position.transactionHash;
+  client.getEvents.mockResolvedValueOnce({ ...emptyPage("page"), events: [event("1", hashValue, 193)] });
+  client.getTransaction.mockResolvedValue(transactionWithMeta(renewalChanges()));
+  const report = await scanContract({ ...options, suppliedTransactionHashes: hashValue }, client);
+  expect(client.getTransaction).toHaveBeenCalledTimes(1);
+  expect(report.keys.find((key) => key.durability === "persistent")?.lastRenewal?.source).toBe("supplied-transaction");
+  expect(report.coverage.transactionsDecoded).toBe(1);
+});
+
+it("enforces the supplied transaction cap before any RPC requests", async () => {
+  const client = mockRpc();
+  const suppliedTransactionHashes = Array.from({ length: 21 }, (_, index) => index.toString(16).padStart(64, "0")).join("\n");
+  await expect(scanContract({ ...options, suppliedTransactionHashes }, client)).rejects.toThrow("at most 20");
+  expect(client.getNetwork).not.toHaveBeenCalled();
+});
 
 function emptyPage(cursor = "end") {
   return { cursor, events: [], oldestLedger: 190, latestLedger: 200 };

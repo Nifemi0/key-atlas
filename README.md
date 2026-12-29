@@ -43,9 +43,9 @@ The static site builds into `apps/web/dist`. Build from the repository root so n
 ## What's finished and what isn't
 
 - The read-only web console and CLI compare expected keys with a supplied keeper inventory and check live TTLs for known keys. The console also opens the recorded Testnet audit and exports JSON.
-- The browser and CLI scanner read live instance storage and bounded transaction footprints. It can miss keys when transactions did not emit events, when RPC history is unavailable, or when the scan reaches its limits. See the [three captured Mainnet scans](evidence/scans/README.md).
+- The browser and CLI scanner read live instance storage and bounded transaction footprints. They show the latest TTL creation, renewal, or restoration they can verify from successful transaction metadata. They can miss keys and TTL changes when transactions did not emit events, RPC history or metadata is unavailable, or the scan reaches its limits. Supply up to 20 transaction hashes to include known eventless extensions. See the [three captured Mainnet scans](evidence/scans/README.md).
 - Finding undeclared keys in a manifest audit requires a contract or adapter to emit the supported versioned key events in the selected ledger range. The manifest audit cannot enumerate all storage, and missing events cannot establish whether a key exists.
-- Keeper inventory membership describes intended coverage. The audit does not verify renewals. Unavailable entries, incomplete history, and RPC failures remain explicit.
+- Keeper inventory membership describes intended coverage. The scanner attributes each matched TTL change to its operation or transaction source account. A user's normal transaction can extend TTL, so the source account alone cannot identify a keeper. A missing observation cannot establish that nobody extended the key.
 
 ## Architecture
 
